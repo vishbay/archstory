@@ -419,7 +419,7 @@ button.primary.danger { background: var(--hard); border-color: var(--hard); colo
 .app.home-mode .topbar { position: absolute; inset: 0 0 auto 0; background: none; border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
 .app.home-mode .topbar > * { pointer-events: auto; }   /* the bar floats on the grid; only its controls take clicks */
 .home-main { grid-area: main; overflow-y: auto; padding-top: 52px; }
-button.brand { gap: 0; border: 0; background: none; padding: 4px 6px; font-size: 15px; font-weight: 700; color: var(--text); }
+button.brand { gap: 7px; border: 0; background: none; padding: 4px 6px; font-size: 15px; font-weight: 700; color: var(--text); }
 button.brand:hover { background: var(--surface-2); }
 .home-main { background-color: var(--bg); background-attachment: scroll;   /* the dot grid stays put while the page scrolls over it */
   background-image: radial-gradient(circle, var(--grid-dot) 1.2px, transparent 1.6px);
@@ -1355,7 +1355,7 @@ aside.right .tabs { flex-wrap: wrap; overflow-x: visible; }
 .topbar .title-btn { max-width: 260px; flex: 0 1 auto; min-width: 90px; }
 .title-text { overflow: hidden; text-overflow: ellipsis; }
 .brand .brand-name { color: inherit; margin: 0; }
-@media (min-width: 901px) and (max-width: 1360px) { .app:not(.home-mode) .brand-name { display: none; } }
+@media (min-width: 901px) and (max-width: 1439px) { .app:not(.home-mode) .brand-name { display: none; } }
 
 /* ---------- menus ---------- */
 .tb-panel.right { left: auto; right: 0; }
@@ -1554,3 +1554,6 @@ aside.right { position: relative; }
 }
 /* with the Under the hood lab on there are three modes, which leave no room for the title beside them */
 @media (max-width: 600px) { .app:not(.home-mode) .topbar:has(nav.seg > :nth-child(3)) { flex-wrap: wrap; } }
+/* Practice's Review step has the most buttons: drop their labels before the More menu is pushed off the end */
+@container (max-width: 1000px) { .bar-slot .tb-txt { display: none; } .bar-slot .tb-btn { padding: 0 10px; } }
+@media (max-width: 1439px) { .bar-slot .toolbar { gap: 2px; } }

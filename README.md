@@ -25,7 +25,7 @@ get it checked and reviewed, then rehearse it as a timed or AI mock interview.
 
 <br />
 
-<img src="docs/demo.gif" alt="A tour of ArchStory: the home page, a request flowing hop by hop through the URL shortener with the Flow panel explaining each step, and a region failure drill in the multi-region design" width="100%" />
+<img src="docs/demo.gif" alt="A tour of ArchStory: a request plays through the URL shortener and pauses to ask what happens next, a news feed answer goes from requirements to a design and is compared with the reference, and a region fails in the multi-region design" width="100%" />
 
 </div>
 
@@ -41,11 +41,12 @@ System design interviews are not about memorising boxes and arrows. They are abo
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/home.png" alt="The landing page" /><br /><sub><b>Home</b>: start from the library or bring your own question</sub></td>
-    <td width="50%"><img src="docs/practice.png" alt="Practice mode, side by side with the reference and the Numbers panel open" /><br /><sub><b>Practice</b>: your answer next to the reference, gaps outlined, numbers to hand</sub></td>
+    <td width="50%"><img src="docs/home.png" alt="The home page with a problem to continue, questions due today, a suggested problem, topic scores and the list of problems" /><br /><sub><b>Home</b>: carry on where you left off, drill what is due, or take the next problem</sub></td>
+    <td width="50%"><img src="docs/clarify.png" alt="The Clarify step: the learner's own requirements next to the ones the interviewer would give" /><br /><sub><b>Clarify</b>: write the requirements first, then see what you missed</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/regions.png" alt="The multi-region design with us-east-1 failed: what keeps serving, what data is lost and the gaps in the plan" /><br /><sub><b>Fail a region</b>: what keeps serving, what data is lost, how long recovery takes, and the gaps in the plan</sub></td>
+    <td width="50%"><img src="docs/practice.png" alt="The Review step: the learner's answer beside the reference, with the score and what to do next" /><br /><sub><b>Review</b>: your answer next to the reference, gaps outlined, and what to do next</sub></td>
+    <td width="50%"><img src="docs/regions.png" alt="The multi-region design with us-east-1 failed: what keeps serving, what data is lost and the gaps in the plan" /><br /><sub><b>Fail a region</b>: what keeps serving, what data is lost, and how long recovery takes</sub></td>
   </tr>
 </table>
 
