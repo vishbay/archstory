@@ -1,10 +1,11 @@
 // How far a learner has got with each problem, for the Home page: read from the saved answer and saved attempts.
 import type { Design } from '../model/schema'
 import type { StoredReview } from '../app/ReviewPanel'
+import { answerStarted } from './attempt'
 import { attemptKey, loadSnapshots, reviewKey, type Kv } from './snapshots'
 
 export interface Progress {
-  /** There is a saved answer with components in it. */
+  /** There is a saved answer with something drawn or written in it. */
   inProgress: boolean
   /** Saved attempts (snapshots). */
   attempts: number
@@ -22,9 +23,9 @@ export const percent = (b: { passed: number; total: number }) => (b.total ? Math
 export function progressOf(kv: Kv, ref: Design, score: (answer: Design, ref: Design) => { passed: number; total: number }): Progress {
   const snaps = loadSnapshots(kv, ref.id)
   const current = kv.get(attemptKey(ref.id)) as Design | null
-  const inProgress = !!current?.nodes?.length
+  const inProgress = answerStarted(current)
   const scores = snaps.filter(s => s.total > 0).map(s => ({ passed: s.passed, total: s.total }))
-  if (inProgress) { const c = score(current!, ref); if (c.total > 0) scores.push({ passed: c.passed, total: c.total }) }
+  if (current?.nodes?.length) { const c = score(current!, ref); if (c.total > 0) scores.push({ passed: c.passed, total: c.total }) }
   const best = scores.reduce<Progress['best']>((a, s) => (!a || s.passed / s.total > a.passed / a.total ? s : a), null)
   const reviews = snaps.map(s => s.overall).filter((n): n is number => n !== null)
   const cur = kv.get(reviewKey(ref.id)) as StoredReview | null

@@ -44,8 +44,8 @@ export function duplicateNode(d: Design, id: string): { design: Design; id: stri
   const src = d.nodes.find(n => n.id === id)
   if (!src) return null
   const added = addNode(d, src.kind)
-  const { id: _old, label: _label, ...rest } = src
-  void _old; void _label
+  const { id: _old, label: _label, starter: _starter, ...rest } = src
+  void _old; void _label; void _starter
   const copy: DNode = { ...rest, id: added.id, label: nextLabel(d, src.label) }
   let design: Design = { ...added.design, nodes: added.design.nodes.map(n => (n.id === added.id ? copy : n)) }
   for (const e of d.edges) {
@@ -85,5 +85,6 @@ export function applySkeleton(d: Design, s: Skeleton): Design {
   const ids: string[] = []
   for (const k of s.kinds) { const r = addNode(design, k); design = r.design; ids.push(r.id) }
   for (const [a, b] of s.edges) design = connect(design, ids[a], ids[b])
-  return design
+  // marked, so the checks count them only once the learner has used or explained them (see `earned` in checks.ts)
+  return { ...design, nodes: design.nodes.map(n => (ids.includes(n.id) ? { ...n, starter: true } : n)) }
 }

@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { isProtocol, type Design, type Question } from '../model/schema'
 import { nameOf, type Cloud } from '../model/kinds'
-import { cardKey, dueCards, INTERVALS, type DrillCard, type Rating } from '../practice/cards'
+import { cardKey, dueCards, INTERVALS, TOPIC_NAME, topicCards, topicStats, type DrillCard, type Rating, type Topic } from '../practice/cards'
+import { TopicProgress } from './TopicProgress'
 import { openDrill, rateCard, today, useDeck } from './useDeck'
 
 const RATINGS: { r: Rating; label: string; key: string }[] = [
   { r: 'missed', label: 'Missed it', key: '1' }, { r: 'partly', label: 'Partly', key: '2' }, { r: 'got', label: 'Got it', key: '3' },
 ]
-const TOPIC: Record<string, string> = {
-  requirements: 'Requirements', scale: 'Scale', data: 'Data', consistency: 'Consistency', reliability: 'Reliability',
-  performance: 'Performance', security: 'Security', operations: 'Operations', tradeoffs: 'Trade-offs',
-}
 const when = (due: number) => { const d = due - today(); return d <= 0 ? 'due now' : d === 1 ? 'again tomorrow' : `again in ${d} days` }
 
 /** The Questions tab in Explore: every follow-up for this design. Answer it in your head, then reveal and rate yourself. */
-export function QuestionsPanel({ design, cloud, onSelect }: { design: Design; cloud: Cloud; onSelect: (id: string) => void }) {
+export function QuestionsPanel({ design, cloud, onSelect, plain = false }: { design: Design; cloud: Cloud; onSelect?: (id: string) => void; /** Practice: do not name the reference's components, which would give parts of it away. */ plain?: boolean }) {
   const deck = useDeck()
   const [open, setOpen] = useState<Set<string>>(new Set())
   const label = (id: string) => { const n = design.nodes.find(x => x.id === id); return n ? nameOf(n, cloud) : id }
@@ -34,9 +31,9 @@ export function QuestionsPanel({ design, cloud, onSelect }: { design: Design; cl
           const k = cardKey(design.id, q), st = deck[k], shown = open.has(q.id)
           return (
             <li key={q.id}>
-              <div className="q-meta">{q.topic && <span className="tag">{TOPIC[q.topic]}</span>}{st && <span className="muted small">{st.last === 'got' ? '✓' : st.last === 'partly' ? '~' : '✕'} {when(st.due)}</span>}</div>
+              <div className="q-meta">{q.topic && <span className="tag">{TOPIC_NAME[q.topic]}</span>}{st && <span className="muted small">{st.last === 'got' ? '✓' : st.last === 'partly' ? '~' : '✕'} {when(st.due)}</span>}</div>
               <p className="q-text">{q.q}</p>
-              {q.targets.length > 0 && <div className="q-targets">{q.targets.map(t => <button key={t} className="link" onClick={() => onSelect(t)}>{label(t)}</button>)}</div>}
+              {!plain && q.targets.length > 0 && <div className="q-targets">{q.targets.map(t => <button key={t} className="link" onClick={() => onSelect?.(t)}>{label(t)}</button>)}</div>}
               {shown ? (
                 <>
                   <p className="q-answer">{q.a}</p>
@@ -51,12 +48,13 @@ export function QuestionsPanel({ design, cloud, onSelect }: { design: Design; cl
   )
 }
 
-/** One question at a time: think, reveal, rate. Covers one design, or everything due across the library. */
-export function DrillDialog({ designs, onlyId, onClose }: { designs: Design[]; onlyId: string | null; onClose: () => void }) {
+/** One question at a time: think, reveal, rate. Covers one design, one topic, or everything due across the library. */
+export function DrillDialog({ designs, onlyId, topic, onClose }: { designs: Design[]; onlyId: string | null; topic: Topic | null; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const deck = useDeck()
   // The session's cards are fixed when it opens, so rating one does not reshuffle the rest.
   const [cards] = useState<DrillCard[]>(() => {
+    if (topic) return topicCards(designs, deck, today(), topic)
     const pool = onlyId ? designs.filter(d => d.id === onlyId) : designs
     const due = dueCards(pool, deck, today(), onlyId ? 100 : 10)
     return onlyId && !due.length ? pool.flatMap(d => d.questions.map((q: Question) => ({ design: d, question: q, key: cardKey(d.id, q) }))) : due
@@ -67,7 +65,7 @@ export function DrillDialog({ designs, onlyId, onClose }: { designs: Design[]; o
   useEffect(() => { dialog.current?.showModal() }, [])
   const card = cards[i]
   const doneAll = i >= cards.length
-  const title = useMemo(() => (onlyId ? designs.find(d => d.id === onlyId)?.meta.title : 'Daily drill'), [designs, onlyId])
+  const title = useMemo(() => (onlyId ? designs.find(d => d.id === onlyId)?.meta.title : topic ? TOPIC_NAME[topic] : 'Daily drill'), [designs, onlyId, topic])
 
   const rateIt = (r: Rating) => { if (!card) return; rateCard(card.key, r); setTally(t => ({ ...t, [r]: t[r] + 1 })); setShown(false); setI(n => n + 1) }
   useEffect(() => {
@@ -85,7 +83,7 @@ export function DrillDialog({ designs, onlyId, onClose }: { designs: Design[]; o
       {!cards.length && <p className="muted">Nothing is due today. Come back tomorrow, or open a design's Questions tab to go through its questions again.</p>}
       {card && (
         <div className="drill-card">
-          {!onlyId && <span className="muted small">{card.design.meta.title}</span>}
+          {!onlyId && <span className="muted small">{card.design.meta.title}{!topic && card.question.topic && ` · ${TOPIC_NAME[card.question.topic]}`}</span>}
           <p className="drill-q">{card.question.q}</p>
           {shown ? (
             <>
@@ -106,7 +104,9 @@ export function DrillDialog({ designs, onlyId, onClose }: { designs: Design[]; o
         <div className="drill-card">
           <p className="drill-q">Done: {cards.length} question{cards.length === 1 ? '' : 's'}.</p>
           <p>Got it {tally.got} · Partly {tally.partly} · Missed {tally.missed}</p>
-          <p className="muted small">Missed questions come back tomorrow.</p>
+          <p className="muted small">Missed questions come back tomorrow, and new ones lean towards your weaker topics.</p>
+          <h4>Your topics</h4>
+          <TopicProgress stats={topicStats(designs, deck).filter(t => t.seen)} />
         </div>
       )}
       <div className="row end"><span className="spacer" /><button onClick={() => dialog.current?.close()}>{doneAll ? 'Close' : 'Stop for now'}</button></div>

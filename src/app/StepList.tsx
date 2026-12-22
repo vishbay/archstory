@@ -5,7 +5,7 @@ import { phaseGroups } from '../model/phases'
 import { KIND_GLYPH, KIND_INK, KIND_TEXT } from './stepKinds'
 import { reducedMotion } from './hooks'
 
-export function StepList({ flow, step, jump, name }: { flow: Flow; step: number; jump: (i: number) => void; name: (id: string) => string }) {
+export function StepList({ flow, step, jump, name, hideAhead = false }: { /** While predicting, steps still to come do not give themselves away. */ hideAhead?: boolean; flow: Flow; step: number; jump: (i: number) => void; name: (id: string) => string }) {
   const groups = useMemo(() => phaseGroups(flow.steps), [flow])
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set())   // by the group's first step
   const [forFlow, setForFlow] = useState(flow.id)
@@ -20,13 +20,15 @@ export function StepList({ flow, step, jump, name }: { flow: Flow; step: number;
     if (curStart !== undefined && collapsed.has(curStart)) { const n = new Set(collapsed); n.delete(curStart); setCollapsed(n) }
   }
   // Keep the current step in view while the flow plays.
-  // On a narrow screen the panel sits below the canvas in the page, so scrolling it would drag the page away from the canvas.
+  // On a tablet the panel sits below the canvas in the page, so scrolling it would drag the page away from the canvas.
   useEffect(() => {
-    if (matchMedia('(max-width: 900px)').matches) return
+    if (matchMedia('(min-width: 601px) and (max-width: 900px)').matches) return
     root.current?.querySelector('li.cur')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
   }, [step, flow.id])
 
-  const row = (s: Step, i: number) => (
+  const row = (s: Step, i: number) => hideAhead && i > step ? (
+    <li key={i} className="ahead"><span className="step-glyph" aria-hidden>?</span><span className="step-hop muted"><span className="step-no">{i + 1}</span>Still to come</span></li>
+  ) : (
     <li key={i} className={i === step ? 'cur' : i < step ? 'done' : ''} onClick={() => jump(i)}
       role="button" tabIndex={0} aria-current={i === step ? 'step' : undefined}
       aria-label={`Step ${i + 1}, ${KIND_TEXT[s.kind]}: ${name(s.from)}${s.from !== s.to ? ` to ${name(s.to)}` : ''}, ${s.label}${s.lost ? ', lost in the network' : ''}`}

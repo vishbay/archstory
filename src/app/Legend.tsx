@@ -4,7 +4,7 @@ import { KIND_GLYPH, KIND_INK, KIND_LEGEND, KIND_SHORT } from './stepKinds'
 
 /** What the markers on the canvas and in the step list mean. Pinned under the Flow tab. */
 export function Legend({ monitoring, counts = false }: { monitoring: boolean; counts?: boolean }) {
-  const [open, setOpen] = useState(() => store.get('archstory.legend', true))
+  const [open, setOpen] = useState(() => store.get('archstory.legend', false))
   const toggle = () => setOpen(o => { store.set('archstory.legend', !o); return !o })
   return (
     <div className="panel-foot" aria-label="Legend">

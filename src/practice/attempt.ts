@@ -14,6 +14,10 @@ export function blankAttempt(ref: Design): Design {
   }
 }
 
+/** There is something in this answer: components, or anything written. The first steps are written before anything is drawn. */
+export const answerStarted = (d: Design | null | undefined): boolean =>
+  !!d && ((d.nodes?.length ?? 0) > 0 || Object.values(d.reasoning ?? {}).some(v => v.trim()))
+
 export type ReqKind = 'functional' | 'nonFunctional'
 export const REQ_MAX = 200
 
@@ -53,7 +57,8 @@ export function addNode(d: Design, kind: string): { design: Design; id: string }
 }
 
 export const updateNode = (d: Design, id: string, patch: Partial<DNode>): Design =>
-  ({ ...d, nodes: d.nodes.map(n => (n.id === id ? { ...n, ...patch } : n)) })
+  // choosing another kind is the learner's own decision, so the part no longer counts as the template's
+  ({ ...d, nodes: d.nodes.map(n => (n.id === id ? { ...n, ...patch, ...(patch.kind && patch.kind !== n.kind ? { starter: undefined } : {}) } : n)) })
 
 export type NoteKind = (typeof NOTE_KINDS)[number]
 export const NOTE_KIND_LABELS: Record<NoteKind, string> = { tradeoff: 'Trade-off', scaling: 'Scaling', failure: 'Failure', security: 'Security', note: 'Note' }

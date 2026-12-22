@@ -48,8 +48,8 @@ const PRACTICE_STEPS: Step[] = [
   { title: 'Describe the question', body: 'Make a design with AI writes a prompt with the format and rules. Paste it into ChatGPT, Claude or Gemini, or send it with your own key.', Mock: Describe },
   { title: 'Paste the JSON into Import', body: 'Paste the whole answer or drop a .json file. It is checked as you type, and a fix request is one click away if something is off.', Mock: Paste },
   { title: 'Explore it', body: 'It opens like any built-in design: press play and follow each request hop by hop.', Mock: Explore },
-  { title: 'Build and check your answer', body: 'In Practice, build your own answer, record its flows, and run the checks against the design. Hints and side by side help when you are stuck.', Mock: Build },
-  { title: 'Write your reasoning', body: 'Tick Written reasoning to get sections for requirements, estimates, API, data model, monitoring, security, trade-offs and key decisions.', Mock: Reason },
+  { title: 'Build and check your answer', body: 'In Practice, agree the requirements, estimate, then draw your design and record its flows. Review checks it against the reference and shows them side by side.', Mock: Build },
+  { title: 'Write your reasoning', body: 'Each step has room to write: requirements, estimates, API and data model first, then trade-offs, key decisions, security and monitoring in the deep dive.', Mock: Reason },
   { title: 'Get it reviewed by your AI', body: 'Copy review prompt bundles the problem, your design, your reasoning and the checks. Paste the reply back for scores, with findings marked on your components.', Mock: Review },
 ]
 
@@ -62,8 +62,8 @@ export function HowToImport({ onImport, onGenerate }: { onImport: () => void; on
 }
 
 const INTERVIEW_STEPS: Step[] = [
-  { title: 'Pick a clock', body: 'In Practice, open the Interview tab and choose 30, 45 or 60 minutes. Written reasoning turns on by itself.', Mock: Clock },
-  { title: 'Work through the phases', body: 'Requirements, estimates, API and data, high-level design, deep dive and wrap-up, each with its own time and checklist.', Mock: Phases },
+  { title: 'Pick a clock', body: 'In Practice, press Time me and choose 30, 45 or 60 minutes. The requirements stay hidden until you have asked for them.', Mock: Clock },
+  { title: 'Work through the phases', body: 'Clarify, estimate, API and data, design, deep dive and wrap-up, each with its own time, workspace and checklist.', Mock: Phases },
   { title: 'Face the AI interviewer', body: 'With your own API key, the interviewer asks one question at a time about the design you are drawing, and keeps probing.', Mock: Interviewer },
   { title: 'Answer out loud', body: 'Press Speak and talk: your browser turns it into text. Tick Read aloud to hear each question. Neither adds any AI cost.', Mock: Voice },
   { title: 'Get feedback and track it', body: 'Finish and get feedback: what went well, what was weak and three things to study. The attempt is saved so you can see progress.', Mock: Feedback },
@@ -155,7 +155,7 @@ function Build() {
 function Reason() {
   return (
     <div className="hti-dialog">
-      <div className="hti-tabs"><span>Build</span><span>Flows</span><span>Check 7/9</span><span className="on">Reasoning</span><span>Review</span></div>
+      <div className="hti-tabs"><span>Questions</span><span>What if</span><span className="on">Notes</span><span>Monitoring</span></div>
       <span className="hti-label">Security and compliance</span>
       <div className="hti-area hti-faint">OAuth for guests, card data stays with the payment provider (PCI)…</div>
       <span className="hti-label">Key decisions</span>
@@ -192,8 +192,7 @@ function Review() {
 function Clock() {
   return (
     <div className="hti-dialog">
-      <div className="hti-tabs"><span>Check</span><span>Reasoning</span><span>Review</span><span className="on">Interview</span></div>
-      <div className="hti-seg"><span>Timed</span><span className="hti-dim">AI interviewer</span></div>
+      <b>Timed interview</b>
       <span className="hti-label">How long?</span>
       <div className="hti-row"><span className="hti-btn">30 min</span><span className="hti-btn primary hti-press" style={delay(1)}>45 min</span><span className="hti-btn">60 min</span></div>
       <div className="hti-timer hti-in" style={delay(1.6)}><b>Requirements</b><span>4:59 left in phase</span><span className="hti-dim">44:59 total</span></div>

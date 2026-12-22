@@ -25,7 +25,7 @@ get it checked and reviewed, then rehearse it as a timed or AI mock interview.
 
 <br />
 
-<img src="docs/demo.gif" alt="A tour of ArchStory: the home page, a request flowing hop by hop through the URL shortener with the Flow panel explaining each step, and a region failure drill in the multi-region design" width="100%" />
+<img src="docs/demo.gif" alt="A tour of ArchStory: a request plays through the URL shortener and pauses to ask what happens next, a news feed answer goes from requirements to a design and is compared with the reference, and a region fails in the multi-region design" width="100%" />
 
 </div>
 
@@ -41,11 +41,12 @@ System design interviews are not about memorising boxes and arrows. They are abo
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/home.png" alt="The landing page" /><br /><sub><b>Home</b>: start from the library or bring your own question</sub></td>
-    <td width="50%"><img src="docs/practice.png" alt="Practice mode, side by side with the reference and the Numbers panel open" /><br /><sub><b>Practice</b>: your answer next to the reference, gaps outlined, numbers to hand</sub></td>
+    <td width="50%"><img src="docs/home.png" alt="The home page with a problem to continue, questions due today, a suggested problem, topic scores and the list of problems" /><br /><sub><b>Home</b>: carry on where you left off, drill what is due, or take the next problem</sub></td>
+    <td width="50%"><img src="docs/clarify.png" alt="The Clarify step: the learner's own requirements next to the ones the interviewer would give" /><br /><sub><b>Clarify</b>: write the requirements first, then see what you missed</sub></td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/regions.png" alt="The multi-region design with us-east-1 failed: what keeps serving, what data is lost and the gaps in the plan" /><br /><sub><b>Fail a region</b>: what keeps serving, what data is lost, how long recovery takes, and the gaps in the plan</sub></td>
+    <td width="50%"><img src="docs/practice.png" alt="The Review step: the learner's answer beside the reference, with the score and what to do next" /><br /><sub><b>Review</b>: your answer next to the reference, gaps outlined, and what to do next</sub></td>
+    <td width="50%"><img src="docs/regions.png" alt="The multi-region design with us-east-1 failed: what keeps serving, what data is lost and the gaps in the plan" /><br /><sub><b>Fail a region</b>: what keeps serving, what data is lost, and how long recovery takes</sub></td>
   </tr>
 </table>
 
@@ -72,6 +73,8 @@ System design interviews are not about memorising boxes and arrows. They are abo
 <tr><td valign="top" width="50%">
 
 **Explore**
+- A Brief for every design: requirements, scale and estimates, then *Practise this*
+- *Quiz me*: the player pauses before key steps and asks what happens next
 - Request flows, step by step, with the camera following each hop
 - Cloud-neutral names, or AWS and GCP with official icons
 - Network layer: VPCs, subnets, availability-zone failure drills
@@ -79,6 +82,8 @@ System design interviews are not about memorising boxes and arrows. They are abo
 - Hybrid designs with an on-premises box and a hybrid link
 - Monitoring: SLOs, error budgets, alerts, what to watch and how to debug
 - A floating player dock with a step track, speed control and a one-line Key to the node states
+- One bar above the diagram, a side panel you can resize, and a focus mode (`F`) with only the diagram and the player
+- On a phone the steps come first, with the diagram and brief in a sheet that slides up
 - Readable in light and dark themes, checked for text contrast on every screen
 - Every design fact-checked twice against official documentation, RFCs and papers; assumptions are labelled as such
 - Export the canvas as a PNG
@@ -87,11 +92,13 @@ System design interviews are not about memorising boxes and arrows. They are abo
 </td><td valign="top" width="50%">
 
 **Practice**
-- Draw your answer: palette, `/` quick add, skeletons to start from
+- Six steps in interview order: clarify, estimate, API and data, design, deep dive, review, each with its own workspace and checklist
+- Requirements stay hidden until you have written your own, then you compare
+- Draw your answer: searchable palette, `/` quick add, templates to start from (their parts count once you use or explain them)
 - Record flows and run automatic checks against the reference
-- Three hints before the full answer, side by side to compare
-- Written reasoning, including security and key decisions
-- Timed interviews (30, 45 or 60 minutes) with a checklist per phase
+- Break your own design: lose a zone, or answer a *what if* for each part you used
+- Three hints before the full answer, side by side to compare, and a short list of what to do next
+- Timed interviews (30, 45 or 60 minutes) over the same six steps, with results held back until you finish
 - AI interviewer by text or voice, and AI review with scores on your design
 - Saved attempts with progress over time, backup and restore
 
@@ -106,9 +113,14 @@ System design interviews are not about memorising boxes and arrows. They are abo
 
 </td><td valign="top">
 
+**Home**
+- Picks up where you left off, shows the questions due today and suggests the next problem for your level
+- Every problem in one list with difficulty, steps done and last score
+
 **Drill**
 - 132 follow-up questions interviewers ask next, with model answers
 - A daily spaced-repetition drill: the ones you miss come back sooner
+- Your score by topic, such as consistency or scale; weak topics come up more often, and any topic can be drilled by itself
 - Imported designs' questions join the drill too
 
 </td></tr>
@@ -178,7 +190,7 @@ For interview practice, a mid-range model (Claude Sonnet 5.5, GPT-6.1 Sol or Gem
 
 ## Add a design
 
-**In the app** (nothing to install): use *Import* in the left panel or on the home page, or *Make a design with AI*. Imported designs are saved in your browser under *My designs* and work exactly like the library.
+**In the app** (nothing to install): use *Import a design* or *Make a design with AI*, in the ⋯ menu or on the home page. Imported designs are saved in your browser under *My designs* and work exactly like the library.
 
 **In the repo**, to contribute one to the library: designs are JSON files in the [`archstory/v1`](public/schema/archstory-v1.json) format, with components, connections, request flows and optional monitoring, regions and estimate numbers. Layout is automatic. Add a file to `src/library/` and run `npm test` to validate it.
 

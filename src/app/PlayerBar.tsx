@@ -1,14 +1,21 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { Flow } from '../model/schema'
-import type { Player } from './hooks'
+import { keyIsTaken, type Player } from './hooks'
 import { KIND_TEXT, KIND_VAR } from './stepKinds'
+import type { Predict } from './usePredict'
 import { nextScenario } from './scenarios'
 import { ScenarioPicker } from './ScenarioPicker'
 
-export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
+export function PlayerBar({ flows, flow, onFlow, player, picker = false, empty, predict, above }: {
   flows: Flow[]; flow: Flow | undefined; onFlow: (id: string) => void; player: Player
   /** Show the scenario picker here (Practice); Explore puts it in the Flow panel next to the title. */
   picker?: boolean
+  /** Predictions for this flow: a switch in the bar. */
+  predict?: Predict
+  /** Shown over the bar, such as a prediction. */
+  above?: ReactNode
+  /** Shown in place of the player while there is no flow to play. */
+  empty?: ReactNode
 }) {
   const { step, playing, speed, setSpeed, toggle, jump, length, last } = player
   const finished = length > 0 && step >= last
@@ -17,7 +24,7 @@ export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
   useEffect(() => {
     if (!flow) return
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
+      if (keyIsTaken(e)) return
       if (e.key === ' ') { e.preventDefault(); toggle() }
       else if (e.key === 'ArrowRight') jump(step + 1)
       else if (e.key === 'ArrowLeft') jump(step - 1)
@@ -26,15 +33,16 @@ export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (!flow) return <div className="player"><div className="dock muted">This design has no request flows yet.</div></div>
+  if (!flow) return <div className="player">{empty ?? <div className="dock muted">This design has no request flows yet.</div>}</div>
   return (
     <div className="player">
+      {above}
       <div className="dock">
         {picker && (
           <ScenarioPicker flows={flows} current={flow.id} onPick={onFlow} variant="bar" />
         )}
         <div className="player-buttons">
-          <button className="icon" title="Restart" aria-label="Restart" disabled={step < 0} onClick={() => jump(-1)}>{ICON.restart}</button>
+          <button className="icon" title="Restart" aria-label="Restart" disabled={step < 0} onClick={() => { predict?.clear(); jump(-1) }}>{ICON.restart}</button>
           <button className="icon" title="Previous step (←)" aria-label="Previous step" disabled={step < 0} onClick={() => jump(step - 1)}>{ICON.prev}</button>
           <button className="icon primary" title="Play / pause (Space)" aria-label={playing ? 'Pause' : 'Play'} onClick={toggle}>{playing ? ICON.pause : ICON.play}</button>
           <button className="icon" title="Next step (→)" aria-label="Next step" disabled={step >= last} onClick={() => jump(step + 1)}>{ICON.next}</button>
@@ -46,9 +54,10 @@ export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
           {flow.steps.map((s, i) => (
             <button key={i} type="button" tabIndex={-1} className={`tick${i <= step ? ' done' : ''}${i === step ? ' cur' : ''}`}
               style={{ left: `calc(9px + (100% - 18px) * ${(i + 1) / length})`, background: KIND_VAR[s.kind] }}
-              title={`${i + 1}. ${KIND_TEXT[s.kind]}: ${s.label}`} aria-label={`Go to step ${i + 1}`} onClick={() => jump(i)} />
+              title={predict?.on && i > step ? `Step ${i + 1}` : `${i + 1}. ${KIND_TEXT[s.kind]}: ${s.label}`} aria-label={`Go to step ${i + 1}`} onClick={() => jump(i)} />
           ))}
         </div>
+        {predict?.available && <PredictSwitch predict={predict} player={player} />}
         <span className="count">{step + 1} / {length}</span>
         {finished && next && (
           <button className="next-scenario primary" onClick={() => { onFlow(next.flow.id) }} title={`${next.wrapped ? 'Back to the first scenario' : 'Play the next scenario'}: ${next.flow.title}`}>
@@ -65,6 +74,12 @@ export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
       </div>
     </div>
   )
+}
+
+/** Pause before the interesting hops and predict them. Turned on at the end of a flow, it starts the flow again. */
+export function PredictSwitch({ predict, player }: { predict: Predict; player: Player }) {
+  return <button className={`predict-switch${predict.on ? ' on' : ''}`} role="switch" aria-checked={predict.on} title="Pause before key steps and predict what happens next"
+    onClick={() => { predict.set(!predict.on); if (!predict.on && player.step >= player.last) player.jump(-1) }}>Quiz me</button>
 }
 
 const SPEEDS = [0.5, 1, 1.5, 2]

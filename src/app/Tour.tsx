@@ -5,7 +5,9 @@ import type { TourStep } from './tourSteps'
 
 const PAD = 6
 
-export function Tour({ steps, onDone }: { steps: TourStep[]; onDone: () => void }) {
+export function Tour({ steps: all, onDone }: { steps: TourStep[]; onDone: () => void }) {
+  // Only what is on the page: a phone keeps the diagram and its toolbar in a sheet.
+  const [steps] = useState(() => { const here = all.filter(s => document.querySelector(s.target)); return here.length ? here : all })
   const [i, setI] = useState(0)
   const [rect, setRect] = useState<DOMRect | null>(null)
   const step = steps[i]

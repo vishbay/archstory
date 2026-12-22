@@ -295,6 +295,10 @@
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991
           },
+          "starter": {
+            "description": "Practice answers only: placed by a starting template and not yet explained or used by the learner",
+            "type": "boolean"
+          },
           "regions": {
             "description": "Where it runs when the design has a regions section: \"all\" (a copy in every region, run as the DR strategy says), \"primary\" (only in the primary region, so it is lost with it), \"global\" (one global service outside any region: DNS, CDN, global load balancer, or a globally replicated store). Defaults: edge tier (DNS, CDN, WAF) global, everything else all; clients and external services always sit outside the regions",
             "type": "string",

@@ -1,6 +1,6 @@
 // Spaced repetition for follow-up questions (a simple Leitner schedule). A question you get right comes back after
 // longer and longer gaps; one you miss comes back tomorrow. Days are counted in the learner's local calendar.
-import type { Design, Question } from '../model/schema'
+import { QUESTION_TOPICS, type Design, type Question } from '../model/schema'
 
 export type Rating = 'missed' | 'partly' | 'got'
 export interface CardState { box: number; due: number; seen: number; last: Rating }
@@ -21,12 +21,43 @@ export function rate(card: CardState | undefined, rating: Rating, today: number)
 
 export interface DrillCard { design: Design; question: Question; key: string; state?: CardState }
 
-/** Questions due today (seen before and now due), then new ones, up to a daily limit of new cards. */
+export type Topic = (typeof QUESTION_TOPICS)[number]
+export const TOPIC_NAME: Record<Topic, string> = {
+  requirements: 'Requirements', scale: 'Scale', data: 'Data', consistency: 'Consistency', reliability: 'Reliability',
+  performance: 'Performance', security: 'Security', operations: 'Operations', tradeoffs: 'Trade-offs',
+}
+export interface TopicStat { topic: Topic; total: number; seen: number; /** 0 to 1 over the questions seen, from the latest answer to each. */ score: number; weak: boolean }
+const WORTH = { got: 1, partly: 0.5, missed: 0 } as const
+
+/** How the learner does on each topic, weakest first, topics not tried yet last. Two answers are the least that say anything. */
+export function topicStats(designs: Design[], deck: Deck): TopicStat[] {
+  return QUESTION_TOPICS.map(topic => {
+    const states = designs.flatMap(d => d.questions.filter(q => q.topic === topic).map(q => deck[cardKey(d.id, q)]))
+    const seen = states.filter(s => !!s), score = seen.length ? seen.reduce((n, s) => n + WORTH[s.last], 0) / seen.length : 0
+    return { topic, total: states.length, seen: seen.length, score, weak: seen.length >= 2 && score < 0.6 }
+  }).filter(t => t.total > 0).sort((a, b) => Number(!a.seen) - Number(!b.seen) || a.score - b.score || b.total - a.total)
+}
+
+/** Questions due today (seen before and now due), then new ones, up to a daily limit of new cards. Up to half of the new
+ *  ones come from the topics the learner misses most. */
 export function dueCards(designs: Design[], deck: Deck, today: number, newLimit = 10): DrillCard[] {
   const all = designs.flatMap(d => d.questions.map(q => ({ design: d, question: q, key: cardKey(d.id, q), state: deck[cardKey(d.id, q)] })))
   const due = all.filter(c => c.state && c.state.due <= today).sort((a, b) => a.state!.due - b.state!.due || a.state!.box - b.state!.box)
-  const fresh = all.filter(c => !c.state).slice(0, newLimit)
+  const unseen = all.filter(c => !c.state)
+  const weak = topicStats(designs, deck).filter(t => t.weak).map(t => t.topic)
+  const rank = (c: DrillCard) => weak.indexOf(c.question.topic as Topic)
+  const extra = unseen.filter(c => rank(c) >= 0).sort((a, b) => rank(a) - rank(b)).slice(0, Math.ceil(newLimit / 2))
+  const fresh = [...extra, ...unseen.filter(c => !extra.includes(c))].slice(0, newLimit)
   return [...due, ...fresh]
+}
+
+/** A session on one topic: what is due, then new ones; when neither is left, the ones answered worst. */
+export function topicCards(designs: Design[], deck: Deck, today: number, topic: Topic, limit = 10): DrillCard[] {
+  const pool = designs.map(d => ({ ...d, questions: d.questions.filter(q => q.topic === topic) }))
+  const due = dueCards(pool, deck, today, limit).slice(0, limit)
+  if (due.length) return due
+  return pool.flatMap(d => d.questions.map(q => ({ design: d, question: q, key: cardKey(d.id, q), state: deck[cardKey(d.id, q)] })))
+    .sort((a, b) => WORTH[a.state!.last] - WORTH[b.state!.last] || a.state!.due - b.state!.due).slice(0, limit)
 }
 
 export function deckStats(designs: Design[], deck: Deck, today: number) {

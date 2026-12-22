@@ -191,7 +191,7 @@ export interface EditProps {
   mode?: 'record' | 'connect' | null
 }
 
-export function BandCanvas({ id, design, flow, player, cloud, network, monitoring = false, zonesView, zone, regionFailed = null, selected, onSelect, colorMode, edit, gaps, insets = { left: 12, right: 12 }, captionDetail = true }: {
+export function BandCanvas({ id, design, flow, player, cloud, network, monitoring = false, zonesView, zone, regionFailed = null, selected, onSelect, colorMode, edit, gaps, insets = { left: 12, right: 12 }, captionDetail = true, narrow = false }: {
   /** Needed when two canvases share the page, so their SVG ids do not clash. */
   id?: string
   design: Design; flow: Flow | undefined; player: Player; cloud: Cloud; network: boolean; monitoring?: boolean; zonesView: boolean; zone: ZoneState
@@ -203,6 +203,8 @@ export function BandCanvas({ id, design, flow, player, cloud, network, monitorin
   insets?: { left: number; right: number; top?: number }
   /** Show the step's explanation in the caption (only needed when the Flow panel is closed). */
   captionDetail?: boolean
+  /** A phone: spend the width on the components, not on margins. */
+  narrow?: boolean
 }) {
   const rf = useReactFlow()
   // Each side has overlapping source and target handles, and React Flow reverses a connection dragged from a
@@ -242,16 +244,16 @@ export function BandCanvas({ id, design, flow, player, cloud, network, monitorin
   // Camera follows the request: frame the two components of the current hop; zoom back out on reset.
   const [follow, setFollow] = useState(() => store.get('archstory.follow', true))
   const toggleFollow = () => setFollow(f => { store.set('archstory.follow', !f); return !f })
-  const FRAME = pad(40, 150, 80)
+  const FRAME = narrow ? pad(16, 120, 6) : pad(40, 150, 80)
   const OVERVIEW = pad(24, 24, 24)
+  const cur = flow?.steps[step]
+  const hopIds = !cur ? [] : [...new Set((zoned && zone.hops?.[step] ? [zone.hops[step].from, zone.hops[step].to] : [cur.from, cur.to]).filter((id): id is string => !!id))]
+  const frame = { nodes: hopIds.map(id => ({ id })), padding: FRAME, maxZoom: 1 }
   useEffect(() => {
     if (!follow || edit?.mode) return
     const duration = reducedMotion() ? 0 : 450
-    const cur = flow?.steps[step]
     if (!cur) { rf.fitView({ duration, padding: OVERVIEW }); return }
-    const ids = (zoned && zone.hops?.[step] ? [zone.hops[step].from, zone.hops[step].to] : [cur.from, cur.to])
-      .filter((id): id is string => !!id)
-    if (ids.length) rf.fitView({ nodes: [...new Set(ids)].map(id => ({ id })), duration, padding: FRAME, maxZoom: 1 })
+    if (hopIds.length) rf.fitView({ ...frame, duration })
   }, [step, nonce, follow, flow?.id, zoned, insets.left, insets.right, insets.top]) // eslint-disable-line react-hooks/exhaustive-deps
   const { failed } = zone
 
@@ -374,7 +376,7 @@ export function BandCanvas({ id, design, flow, player, cloud, network, monitorin
       }}
       onEdgeClick={(_, e) => edit?.onEdgeClick(e.source, e.target)}
       onNodeClick={(_, n) => onSelect(n.type === 'component' ? (n.data as NodeData).node.id : null)} onPaneClick={() => onSelect(null)}
-      fitView fitViewOptions={{ padding: pad(24, 24, 24) }}
+      fitView fitViewOptions={follow && !edit && hopIds.length ? frame : { padding: OVERVIEW }}
       minZoom={0.2} maxZoom={1.3} proOptions={{ hideAttribution: true }}>
       <Background variant={BackgroundVariant.Dots} gap={24} size={2.4} color="var(--grid-dot)" />
       <Controls showInteractive={false} position="top-right">

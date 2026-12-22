@@ -20,8 +20,9 @@ import type { ZoneState } from './BandCanvas'
 import { KIND_INK, KIND_TEXT, KIND_VAR } from './stepKinds'
 import type { Player } from './hooks'
 import { useTabStrip } from './hooks'
+import { BriefActions, BriefPanel } from './BriefPanel'
 
-export type InspectorTab = 'step' | 'component' | 'zones' | 'regions' | 'monitoring' | 'notes' | 'questions'
+export type InspectorTab = 'brief' | 'step' | 'component' | 'zones' | 'regions' | 'monitoring' | 'notes' | 'questions'
 
 const HA_TEXT = {
   'active-active': 'Active in every zone behind the load balancer',
@@ -41,7 +42,7 @@ const REPLICATION_TEXT = {
   backup: 'cross-region backups only', none: 'no cross-region replication',
 } as const
 
-function ImpactList({ impacts, cloud }: { impacts: { node: Design['nodes'][number]; impact: Impact }[]; cloud: Cloud }) {
+export function ImpactList({ impacts, cloud }: { impacts: { node: Design['nodes'][number]; impact: Impact }[]; cloud: Cloud }) {
   return (
     <ul className="impacts">
       {impacts.map(({ node: n, impact }) => (
@@ -101,9 +102,13 @@ export function DataTable({ data, name }: { data: Record<string, DataView>; name
 
 const NOTE_ICON = { tradeoff: '⚖️', scaling: '📈', failure: '💥', security: '🔐', note: '📝' } as const
 
-export function Inspector({ design, flow, player, cloud, network, monitoring = false, zone, regionFailed = null, selected, tab, onTab, onFlow, onSelect }: {
+export function Inspector({ design, flow, player, cloud, network, monitoring = false, zone, regionFailed = null, selected, tab, onTab, onFlow, onSelect, brief, hideAhead = false }: {
   design: Design; flow: Flow | undefined; player: Player; cloud: Cloud; network: boolean; monitoring?: boolean; zone: ZoneState; regionFailed?: number | null
   selected: string | null; tab: InspectorTab; onTab: (t: InspectorTab) => void; onFlow: (id: string) => void; onSelect?: (id: string) => void
+  /** Steps still to come stay hidden, while the learner is predicting them. */
+  hideAhead?: boolean
+  /** The Brief tab's actions; without them (the reference in Practice, where the requirements are already on screen) there is no Brief tab. */
+  brief?: { onCalculator: () => void; onAsk: () => void; onPractice?: () => void }
 }) {
   const byId = Object.fromEntries(design.nodes.map(n => [n.id, n]))
   const name = (id: string) => nameOf(byId[id], cloud)
@@ -114,8 +119,8 @@ export function Inspector({ design, flow, player, cloud, network, monitoring = f
   const zones = network && (design.network?.zones ?? 1) > 1
   const mon = monitoring && !!design.observability
   const regions = !!design.regions
-  const tabs = (['step', 'component', ...(zones ? ['zones'] as const : []), ...(regions ? ['regions'] as const : []), ...(mon ? ['monitoring'] as const : []), 'notes', ...(design.questions.length ? ['questions'] as const : [])] as const)
-  const shown = (tab === 'zones' && !zones) || (tab === 'regions' && !regions) || (tab === 'monitoring' && !mon) || (tab === 'questions' && !design.questions.length) ? 'step' : tab
+  const tabs = ([...(brief ? ['brief'] as const : []), 'step', 'component', ...(zones ? ['zones'] as const : []), ...(regions ? ['regions'] as const : []), ...(mon ? ['monitoring'] as const : []), 'notes', ...(design.questions.length ? ['questions'] as const : [])] as const)
+  const shown = (tab === 'brief' && !brief) || (tab === 'zones' && !zones) || (tab === 'regions' && !regions) || (tab === 'monitoring' && !mon) || (tab === 'questions' && !design.questions.length) ? 'step' : tab
   const tabStrip = useTabStrip(shown)
   // In the regions view the canvas columns are regions, so instance labels and failures are regions too.
   const byRegion = zone.zl?.unit === 'region'
@@ -139,12 +144,13 @@ export function Inspector({ design, flow, player, cloud, network, monitoring = f
       <div className="tabs" role="tablist" ref={tabStrip}>
         {tabs.map(t => (
           <button key={t} role="tab" aria-selected={shown === t} className={shown === t ? 'on' : ''} onClick={() => onTab(t)}>
-            {t === 'step' ? 'Flow' : t === 'component' ? 'Component' : t === 'zones' ? 'Resilience' : t === 'regions' ? 'Regions' : t === 'monitoring' ? 'Monitoring' : t === 'questions' ? `Questions (${design.questions.length})` : `Notes (${design.notes.length})`}
+            {t === 'brief' ? (proto ? 'Key ideas' : 'Brief') : t === 'step' ? 'Flow' : t === 'component' ? 'Component' : t === 'zones' ? 'Resilience' : t === 'regions' ? 'Regions' : t === 'monitoring' ? 'Monitoring' : t === 'questions' ? `Questions (${design.questions.length})` : `Notes (${design.notes.length})`}
           </button>
         ))}
       </div>
 
       <div className="panel-body">
+        {shown === 'brief' && brief && <BriefPanel design={design} cloud={cloud} onCalculator={brief.onCalculator} />}
         {shown === 'step' && flow && (
           <>
             {design.flows.length > 1 ? (
@@ -181,7 +187,7 @@ export function Inspector({ design, flow, player, cloud, network, monitoring = f
             ) : (
               <div className="card muted">{proto ? 'Press ▶ or space to play the messages on the wire. ← → step through them.' : 'Press ▶ or space to send a request through the system. ← → step through it.'}</div>
             )}
-            <StepList flow={flow} step={step} jump={jump} name={name} />
+            <StepList flow={flow} step={step} jump={jump} name={name} hideAhead={hideAhead} />
           </>
         )}
         {shown === 'step' && !flow && <p className="muted">This design has no request flows yet.</p>}
@@ -286,6 +292,7 @@ export function Inspector({ design, flow, player, cloud, network, monitoring = f
             ))
         )}
       </div>
+      {shown === 'brief' && brief && <BriefActions design={design} onAsk={brief.onAsk} onPractice={brief.onPractice} />}
       {shown === 'step' && flow && <Legend monitoring={monitoring && !!design.observability} counts={design.nodes.some(n => !!n.replicas)} />}
     </>
   )

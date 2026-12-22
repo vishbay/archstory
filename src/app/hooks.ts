@@ -1,4 +1,5 @@
 import type { Kv } from '../practice/snapshots'
+import { firstStop } from '../practice/predict'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 // ---------- storage (best-effort: private windows may throw) ----------
@@ -49,13 +50,18 @@ export function useTheme() {
 // ---------- flow player ----------
 const BASE_MS = 1700
 
-export function usePlayer(length: number, resetKey: string) {
+const NO_STOPS: ReadonlySet<number> = new Set()
+
+/** `stops` are steps the learner predicts first: the player waits before each one, with it in `asking`, until `reveal`. */
+export function usePlayer(length: number, resetKey: string, stops = NO_STOPS) {
   const [step, setStep] = useState(-1)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [nonce, setNonce] = useState(0)
+  const [asking, setAsking] = useState<number | null>(null)
   const [key, setKey] = useState(resetKey)
-  if (key !== resetKey) { setKey(resetKey); setStep(-1); setPlaying(false) }
+  if (key !== resetKey) { setKey(resetKey); setStep(-1); setPlaying(false); setAsking(null) }
+  if (asking !== null && !stops.has(asking)) setAsking(null)   // answered, or predictions were switched off
 
   const last = length - 1
   const stepMs = BASE_MS / speed
@@ -63,17 +69,24 @@ export function usePlayer(length: number, resetKey: string) {
 
   useEffect(() => {
     if (!playing || step >= last) return
-    const t = setTimeout(() => { go(step + 1); if (step + 1 >= last) setPlaying(false) }, step < 0 ? 150 : stepMs)
+    const t = setTimeout(() => { if (stops.has(step + 1)) { setPlaying(false); setAsking(step + 1); return } go(step + 1); if (step + 1 >= last) setPlaying(false) }, step < 0 ? 150 : stepMs)
     return () => clearTimeout(t)
-  }, [playing, step, last, stepMs, go])
+  }, [playing, step, last, stepMs, go, stops])
 
   const toggle = () => {
+    if (asking !== null) return
     if (playing) return setPlaying(false)
     if (step >= last) go(-1)
     setPlaying(true)
   }
-  const jump = (i: number) => { setPlaying(false); go(i) }
-  return { step, playing, speed, setSpeed, nonce, stepMs, packetMs: stepMs * 0.7, toggle, jump, last, length }
+  const jump = (i: number) => {
+    setPlaying(false)
+    const stop = firstStop(step, Math.min(i, last), stops)
+    setAsking(stop)
+    if (stop === null) go(i); else if (stop - 1 !== step) go(stop - 1)
+  }
+  const reveal = () => { if (asking !== null) { go(asking); setAsking(null) } }
+  return { step, playing, speed, setSpeed, nonce, stepMs, packetMs: stepMs * 0.7, toggle, jump, asking, reveal, last, length }
 }
 export type Player = ReturnType<typeof usePlayer>
 
@@ -85,7 +98,7 @@ const wideQuery = typeof matchMedia === 'function' ? matchMedia('(min-width: 901
 const subscribeWide = (cb: () => void) => { wideQuery?.addEventListener('change', cb); return () => wideQuery?.removeEventListener('change', cb) }
 export const useWide = () => useSyncExternalStore(subscribeWide, () => wideQuery?.matches ?? true)
 
-/** Below this width the panels get narrower and the left one starts closed. */
+/** Below this width the right panel starts narrower. */
 export const COMPACT_BELOW = 1180
 export function useViewportWidth() {
   const [w, setW] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth))
@@ -97,11 +110,39 @@ export function useViewportWidth() {
   return w
 }
 
-/** How far the floating panels cover the canvas, so the camera frames designs in the visible middle. */
-export function panelInsets(width: number, leftOpen: boolean, rightOpen: boolean) {
+/** The right panel's width: what the learner dragged it to, kept between a readable minimum and half the window. */
+export const PANEL_MIN = 300
+export const panelMax = (width: number) => Math.max(PANEL_MIN, Math.min(720, Math.round(width / 2)))
+export const panelWidth = (width: number, chosen: number | null) =>
+  Math.min(panelMax(width), Math.max(PANEL_MIN, chosen ?? (width <= COMPACT_BELOW ? 320 : 360)))
+
+/** The panel width for this window. `live` follows a drag; `width` changes when it ends, so the camera refits once. */
+export function usePanelWidth(viewport: number) {
+  const [chosen, setChosen] = useState<number | null>(() => store.get<number | null>('archstory.right.width', null))
+  const [drag, setDrag] = useState<number | null>(null)
+  const width = panelWidth(viewport, chosen)
+  const set = (w: number | null) => { setDrag(null); setChosen(w); store.set('archstory.right.width', w) }
+  return { width, live: drag === null ? width : panelWidth(viewport, drag), max: panelMax(viewport), set, setDrag }
+}
+export type PanelWidth = ReturnType<typeof usePanelWidth>
+
+/** How far the floating panels cover the canvas, so the camera frames designs in the visible middle. `left` is what the caller has there. */
+export function panelInsets(width: number, left: number, rightOpen: boolean, rightWidth = panelWidth(width, null)) {
   if (width <= 900) return { left: 12, right: 12 }          // stacked layout: nothing floats over the canvas
-  const compact = width <= COMPACT_BELOW
-  return { left: leftOpen ? (compact ? 280 : 300) : 12, right: rightOpen ? (compact ? 340 : 380) : 12 }
+  return { left, right: rightOpen ? rightWidth + 20 : 12 }
+}
+
+/** Whether focus last moved by keyboard. Space on a control reached with Tab presses it; after a mouse click Space keeps playing the flow. */
+let tabbed = false
+if (typeof window !== 'undefined') {
+  window.addEventListener('keydown', e => { if (e.key === 'Tab') tabbed = true }, true)
+  window.addEventListener('pointerdown', () => { tabbed = false }, true)
+}
+/** A key press that belongs to a field, an open dialog or a control in keyboard use, so page shortcuts must leave it alone. */
+export function keyIsTaken(e: KeyboardEvent): boolean {
+  const t = e.target as HTMLElement
+  if (t.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return true
+  return tabbed && (e.key === ' ' || e.key === 'Enter') && !!t.closest('button, a, summary')
 }
 
 /** The current time, refreshed every second while `active`. */
@@ -145,9 +186,9 @@ export function useTabStrip(active: string) {
 }
 
 const TOPBAR_H = 48
-/** On wide screens the top bar and canvas toolbar float over the canvas: how much of its top they cover, following the
- *  toolbar as it wraps. Attach `ref` to the toolbar; 0 on the stacked small-screen layout. */
-export function useBars(width: number) {
+/** On wide screens the bars float over the canvas: how much of its top they cover. The toolbar usually sits inside the top
+ *  bar (`merged`); otherwise it is a second row that can wrap, measured through `ref`. 0 when stacked or in focus mode. */
+export function useBars(width: number, merged = false, hidden = false) {
   const [h, setH] = useState(48)
   const ro = useRef<ResizeObserver | null>(null)
   const ref = useCallback((el: HTMLDivElement | null) => {
@@ -156,5 +197,5 @@ export function useBars(width: number) {
     ro.current = new ResizeObserver(() => setH(el.offsetHeight))
     ro.current.observe(el); setH(el.offsetHeight)
   }, [])
-  return { ref, bars: width <= 900 ? 0 : TOPBAR_H + h }
+  return { ref, bars: width <= 900 || hidden ? 0 : merged ? TOPBAR_H : TOPBAR_H + h }
 }
