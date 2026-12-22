@@ -19,8 +19,10 @@ const fit = (s: string, n = 17) => (s.length > n ? `${s.slice(0, n - 1).trimEnd(
 const DATA_ROW = 13, DATA_CHARS = 21   // one line of a data card, and how many mono characters fit in it
 const DISTANCE_NAMES: Record<number, string> = { 10: 'same city', 30: 'same region', 70: 'across a country', 150: 'across an ocean' }
 
-export function Timeline({ design, flow, player, cloud, onSelect }: {
+export function Timeline({ design, flow, player, cloud, onSelect, hideAhead = false }: {
   design: Design; flow: Flow; player: Player; cloud: Cloud; onSelect: (id: string) => void
+  /** While predicting, messages still to come are not drawn. */
+  hideAhead?: boolean
 }) {
   const { step, nonce, packetMs, jump } = player
   const proto = isProtocol(design)
@@ -164,6 +166,7 @@ export function Timeline({ design, flow, player, cloud, onSelect }: {
           )
         })}
         {flow.steps.map((s, i) => {
+          if (hideAhead && i > step) return null
           const y = HEAD + i * ROW + ROW / 2
           const c = KIND_VAR[s.kind]
           const x1 = cx[s.from], x2 = cx[s.to], local = s.from === s.to

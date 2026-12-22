@@ -1,4 +1,5 @@
 import type { Kv } from '../practice/snapshots'
+import { firstStop } from '../practice/predict'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 
 // ---------- storage (best-effort: private windows may throw) ----------
@@ -49,13 +50,18 @@ export function useTheme() {
 // ---------- flow player ----------
 const BASE_MS = 1700
 
-export function usePlayer(length: number, resetKey: string) {
+const NO_STOPS: ReadonlySet<number> = new Set()
+
+/** `stops` are steps the learner predicts first: the player waits before each one, with it in `asking`, until `reveal`. */
+export function usePlayer(length: number, resetKey: string, stops = NO_STOPS) {
   const [step, setStep] = useState(-1)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
   const [nonce, setNonce] = useState(0)
+  const [asking, setAsking] = useState<number | null>(null)
   const [key, setKey] = useState(resetKey)
-  if (key !== resetKey) { setKey(resetKey); setStep(-1); setPlaying(false) }
+  if (key !== resetKey) { setKey(resetKey); setStep(-1); setPlaying(false); setAsking(null) }
+  if (asking !== null && !stops.has(asking)) setAsking(null)   // answered, or predictions were switched off
 
   const last = length - 1
   const stepMs = BASE_MS / speed
@@ -63,17 +69,24 @@ export function usePlayer(length: number, resetKey: string) {
 
   useEffect(() => {
     if (!playing || step >= last) return
-    const t = setTimeout(() => { go(step + 1); if (step + 1 >= last) setPlaying(false) }, step < 0 ? 150 : stepMs)
+    const t = setTimeout(() => { if (stops.has(step + 1)) { setPlaying(false); setAsking(step + 1); return } go(step + 1); if (step + 1 >= last) setPlaying(false) }, step < 0 ? 150 : stepMs)
     return () => clearTimeout(t)
-  }, [playing, step, last, stepMs, go])
+  }, [playing, step, last, stepMs, go, stops])
 
   const toggle = () => {
+    if (asking !== null) return
     if (playing) return setPlaying(false)
     if (step >= last) go(-1)
     setPlaying(true)
   }
-  const jump = (i: number) => { setPlaying(false); go(i) }
-  return { step, playing, speed, setSpeed, nonce, stepMs, packetMs: stepMs * 0.7, toggle, jump, last, length }
+  const jump = (i: number) => {
+    setPlaying(false)
+    const stop = firstStop(step, Math.min(i, last), stops)
+    setAsking(stop)
+    if (stop === null) go(i); else if (stop - 1 !== step) go(stop - 1)
+  }
+  const reveal = () => { if (asking !== null) { go(asking); setAsking(null) } }
+  return { step, playing, speed, setSpeed, nonce, stepMs, packetMs: stepMs * 0.7, toggle, jump, asking, reveal, last, length }
 }
 export type Player = ReturnType<typeof usePlayer>
 

@@ -73,6 +73,7 @@ System design interviews are not about memorising boxes and arrows. They are abo
 
 **Explore**
 - A Brief for every design: requirements, scale and estimates, then *Practise this*
+- *Quiz me*: the player pauses before key steps and asks what happens next
 - Request flows, step by step, with the camera following each hop
 - Cloud-neutral names, or AWS and GCP with official icons
 - Network layer: VPCs, subnets, availability-zone failure drills
@@ -81,6 +82,7 @@ System design interviews are not about memorising boxes and arrows. They are abo
 - Monitoring: SLOs, error budgets, alerts, what to watch and how to debug
 - A floating player dock with a step track, speed control and a one-line Key to the node states
 - One bar above the diagram, a side panel you can resize, and a focus mode (`F`) with only the diagram and the player
+- On a phone the steps come first, with the diagram and brief in a sheet that slides up
 - Readable in light and dark themes, checked for text contrast on every screen
 - Every design fact-checked twice against official documentation, RFCs and papers; assumptions are labelled as such
 - Export the canvas as a PNG
@@ -117,6 +119,7 @@ System design interviews are not about memorising boxes and arrows. They are abo
 **Drill**
 - 132 follow-up questions interviewers ask next, with model answers
 - A daily spaced-repetition drill: the ones you miss come back sooner
+- Your score by topic, such as consistency or scale; weak topics come up more often, and any topic can be drilled by itself
 - Imported designs' questions join the drill too
 
 </td></tr>

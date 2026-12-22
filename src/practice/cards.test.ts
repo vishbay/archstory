@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LIBRARY } from '../library'
-import { cardKey, cleanDeck, dayOf, deckStats, dueCards, INTERVALS, rate, type Deck } from './cards'
+import { cardKey, cleanDeck, dayOf, deckStats, dueCards, INTERVALS, rate, topicCards, topicStats, type Deck, type Rating } from './cards'
 
 const today = 20_000
 describe('schedule', () => {
@@ -53,6 +53,28 @@ describe('what to drill', () => {
   it('ignores junk in storage', () => {
     expect(cleanDeck({ x: { box: 'a' }, y: { box: 9, due: 1, seen: 2, last: 'got' }, z: null })).toEqual({ y: { box: INTERVALS.length - 1, due: 1, seen: 2, last: 'got' } })
     expect(cleanDeck('nope')).toEqual({})
+  })
+})
+
+describe('topics', () => {
+  const of = (topic: string) => LIBRARY.flatMap(d => d.questions.filter(q => q.topic === topic).map(q => cardKey(d.id, q)))
+  const deckOf = (marks: Record<string, Rating[]>, due = today + 9): Deck =>
+    Object.fromEntries(Object.entries(marks).flatMap(([t, rs]) => rs.map((last, i) => [of(t)[i], { box: 1, due, seen: 1, last }])))
+  it('puts the weakest first and topics not tried last, and needs two answers to call one weak', () => {
+    const list = topicStats(LIBRARY, deckOf({ consistency: ['missed', 'partly'], scale: ['got', 'got'], security: ['missed'] }))
+    expect(list.slice(0, 3).map(t => [t.topic, t.score, t.weak])).toEqual([['security', 0, false], ['consistency', 0.25, true], ['scale', 1, false]])
+    expect(list.slice(3).every(t => !t.seen)).toBe(true)
+  })
+  it('gives up to half of the new questions to weak topics', () => {
+    const due = dueCards(LIBRARY, deckOf({ consistency: ['missed', 'missed'] }), today, 10)
+    expect(due).toHaveLength(10); expect(new Set(due.map(c => c.key)).size).toBe(10)
+    expect(due.slice(0, 5).every(c => c.question.topic === 'consistency')).toBe(true)
+    expect(due.slice(5).some(c => c.question.topic !== 'consistency')).toBe(true)
+  })
+  it('drills one topic, and goes back to the worst answers once all of it is seen', () => {
+    expect(topicCards(LIBRARY, {}, today, 'security').every(c => c.question.topic === 'security')).toBe(true)
+    const all = deckOf({ security: of('security').map((_, i) => (i === 2 ? 'missed' : 'got')) })
+    expect(topicCards(LIBRARY, all, today, 'security')[0].key).toBe(of('security')[2])
   })
 })
 

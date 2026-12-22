@@ -102,9 +102,11 @@ export function DataTable({ data, name }: { data: Record<string, DataView>; name
 
 const NOTE_ICON = { tradeoff: '⚖️', scaling: '📈', failure: '💥', security: '🔐', note: '📝' } as const
 
-export function Inspector({ design, flow, player, cloud, network, monitoring = false, zone, regionFailed = null, selected, tab, onTab, onFlow, onSelect, brief }: {
+export function Inspector({ design, flow, player, cloud, network, monitoring = false, zone, regionFailed = null, selected, tab, onTab, onFlow, onSelect, brief, hideAhead = false }: {
   design: Design; flow: Flow | undefined; player: Player; cloud: Cloud; network: boolean; monitoring?: boolean; zone: ZoneState; regionFailed?: number | null
   selected: string | null; tab: InspectorTab; onTab: (t: InspectorTab) => void; onFlow: (id: string) => void; onSelect?: (id: string) => void
+  /** Steps still to come stay hidden, while the learner is predicting them. */
+  hideAhead?: boolean
   /** The Brief tab's actions; without them (the reference in Practice, where the requirements are already on screen) there is no Brief tab. */
   brief?: { onCalculator: () => void; onAsk: () => void; onPractice?: () => void }
 }) {
@@ -185,7 +187,7 @@ export function Inspector({ design, flow, player, cloud, network, monitoring = f
             ) : (
               <div className="card muted">{proto ? 'Press ▶ or space to play the messages on the wire. ← → step through them.' : 'Press ▶ or space to send a request through the system. ← → step through it.'}</div>
             )}
-            <StepList flow={flow} step={step} jump={jump} name={name} />
+            <StepList flow={flow} step={step} jump={jump} name={name} hideAhead={hideAhead} />
           </>
         )}
         {shown === 'step' && !flow && <p className="muted">This design has no request flows yet.</p>}

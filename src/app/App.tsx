@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import './app.css'
@@ -19,14 +19,18 @@ import { layoutZones, resolveFlow } from '../layout/zones'
 import { layoutRegions } from '../layout/regions'
 import { homeRegion } from '../model/regions'
 import { Timeline } from './Timeline'
-import { PlayerBar } from './PlayerBar'
+import { PlayerBar, PredictSwitch } from './PlayerBar'
 import { Inspector, type InspectorTab } from './Inspector'
 import { ImportDialog } from './ImportDialog'
 import { GenerateDialog } from './GenerateDialog'
 import { AiSettings } from './AiSettings'
 import { EstimateDialog } from './EstimateDialog'
 import { DrillDialog } from './Questions'
-import { onOpenDrill } from './useDeck'
+import { onOpenDrill, type DrillRequest } from './useDeck'
+import { usePredict } from './usePredict'
+import { PredictStep } from './PredictStep'
+import { BottomSheet } from './BottomSheet'
+import { BriefActions, BriefPanel } from './BriefPanel'
 import { onOpenAiSettings } from './useAiConfig'
 import { JsonDialog } from './JsonDialog'
 import { DesignPicker } from './DesignPicker'
@@ -99,13 +103,17 @@ export function App() {
   const [aiOpen, setAiOpen] = useState(false)
   const [estimating, setEstimating] = useState(false)
   const [asking, setAsking] = useState(false)
-  const [drill, setDrill] = useState<{ id: string | null } | null>(null)
-  useEffect(() => onOpenDrill(id => setDrill({ id })), [])
+  const [drill, setDrill] = useState<(DrillRequest & { n: number }) | null>(null)   // `n` makes asking again start again
+  useEffect(() => onOpenDrill(r => setDrill(d => ({ ...r, n: (d?.n ?? 0) + 1 }))), [])
   useEffect(() => onOpenAiSettings(() => setAiOpen(true)), [])
-  const player = usePlayer(flow?.steps.length ?? 0, `${design.id}/${flow?.id}`)
+  const predict = usePredict(design, flow, !hood)
+  const player = usePlayer(flow?.steps.length ?? 0, `${design.id}/${flow?.id}`, predict.stops)
   const viewport = useViewportWidth()
   // The stacked small-screen layout puts both panels under the canvas and always shows them, so there is nothing to toggle.
   const stacked = viewport <= 900
+  // On a phone the steps lead, and the diagram and brief slide up over them.
+  const phone = viewport <= 600 && (mode === 'explore' || mode === 'hood')
+  const [sheet, setSheet] = useState<'diagram' | 'brief' | null>(null)
   const focus = focusPref && !stacked && !homeLike
   const rightOpen = (rightPref && !focus) || stacked
   const modes: { key: Mode; label: string; title?: string }[] = [{ key: 'explore', label: 'Explore' }, { key: 'practice', label: 'Practice' },
@@ -177,7 +185,7 @@ export function App() {
 
   const open = (id: string) => { setDesignId(id); setFlowId(''); setSelected(null); setTab('brief') }
   const openProto = (id: string) => { setProtoId(id); setFlowId(''); setSelected(null); setTab('brief'); setHoodView('timeline') }
-  const select = (id: string | null) => { setSelected(id); if (id) { setTab(t => (t === 'monitoring' || t === 'questions' ? t : 'component')); setRightOpen(true) } }
+  const select = (id: string | null) => { setSelected(id); if (id) { setSheet(null); setTab(t => (t === 'monitoring' || t === 'questions' ? t : 'component')); setRightOpen(true) } }
   /** Switching mode keeps the learner on the same problem. */
   const goTo = (m: Mode) => {
     if (m === mode) return
@@ -207,9 +215,64 @@ export function App() {
   }
   const barTitle = mode === 'practice' ? (all.find(d => d.id === problemId) ?? LIBRARY[0]).meta.title : design.meta.title
   const appMenu = <AppMenuItems theme={theme} />
+  const closeSheet = useCallback(() => setSheet(null), [])
+  const brief = { onCalculator: () => setEstimating(true), onAsk: () => setAsking(true), onPractice: hood ? undefined : () => goTo('practice') }
+  const guess = flow && <PredictStep design={design} flow={flow} cloud={cloud} player={player} predict={predict} />
+  const inspector = (
+    <Inspector design={design} flow={flow} player={player} cloud={cloud} network={net} monitoring={monitoring} zone={zonesView || rl ? zone : { ...zone, hops: null }} regionFailed={regionDown} selected={selected}
+      tab={tab} onTab={setTab} onFlow={setFlowId} onSelect={select} hideAhead={predict.on} brief={phone ? undefined : brief} />
+  )
+  /** The toolbar and the diagram: the middle of the window, or the Diagram sheet on a phone. */
+  const stage = (
+    <>
+      <Toolbar barRef={bar.ref}>
+        <Seg label="View" value={view} onChange={setView}
+          options={[{ key: 'canvas', label: 'Architecture' }, { key: 'timeline', label: 'Timeline', disabled: !flow }]} />
+        {!hood && (
+          <LayersMenu cloud={cloud} onCloud={setCloud} on={view === 'canvas' && (net || (monitoring && !!design.observability))}>
+            {view === 'canvas' && <>
+              <Toggle on={net} disabled={!design.network} onClick={() => setNetwork(v => !v)}
+                title={design.network ? 'Show VPC, subnets and availability zones' : 'This design has no network section'}>Network</Toggle>
+              <Toggle on={monitoring && !!design.observability} disabled={!design.observability}
+                onClick={() => { setMonitoring(v => !v); if (!monitoring) { setTab('monitoring'); setRightOpen(true) } }}
+                title={design.observability ? 'Show where telemetry comes from, SLOs, alerts and what to watch' : 'This design has no monitoring section'}>Monitoring</Toggle>
+            </>}
+          </LayersMenu>
+        )}
+        {view === 'canvas' && !hood && net && zoneCount > 1 && (
+          <AvailabilityMenu zoneCount={zoneCount} cloud={cloud} zonesView={zonesView && !regionsOn} onZonesView={v => { setZonesView(v); if (v) setRegionsView(false) }}
+            failed={failedZone} onFailed={setFailed} home={homeZone} onHome={setHome} />
+        )}
+        {view === 'canvas' && !hood && design.regions && (
+          <RegionsMenu names={design.regions.regions.map(r => r.name)} regionsView={regionsOn}
+            onRegionsView={v => { setRegionsView(v); if (v) { setZonesView(false); setTab('regions'); setRightOpen(true) } }}
+            failed={regionDown} onFailed={r => { setFailedRegion(r); if (r !== null) { setTab('regions'); setRightOpen(true) } }} />
+        )}
+        <ToolbarSpacer />
+        <MoreMenu>
+          <ExportImageItem title={design.meta.title} disabled={view !== 'canvas'} />
+          <MenuItem onClick={() => exportDesign()} hint="JSON">Export {hood ? 'protocol' : 'design'}</MenuItem>
+          <MenuItem onClick={() => setJsonOf(design)}>View JSON</MenuItem>
+          {!hood && <>
+            <MenuSep />
+            <MenuItem onClick={() => { setImportText(''); setImporting(true) }} title="Add any other system design question as a JSON design, then explore and practise it">Import a design</MenuItem>
+            <MenuItem onClick={() => setGenerating(true)} title="Writes a prompt for ChatGPT, Claude, Gemini or any assistant to make a new design">Make a design with AI</MenuItem>
+          </>}
+          {appMenu}
+        </MoreMenu>
+      </Toolbar>
+      <div className="stage-body">
+        {view === 'timeline' && flow
+          ? <Timeline hideAhead={predict.on} design={design} flow={flow} player={player} cloud={cloud} onSelect={select} />
+          : <BandCanvas design={design} flow={flow} player={player} cloud={cloud} network={network} monitoring={monitoring} selected={selected}
+                zonesView={zonesView} zone={zone} regionFailed={regionDown} insets={insets} captionDetail={!rightOpen || stacked} narrow={phone}
+                onSelect={select} colorMode={theme.resolved} />}
+      </div>
+    </>
+  )
   return (
     <BarContext value={barState}>
-    <div className={homeLike ? 'app home-mode' : `app${rightOpen ? '' : ' no-right'}${merged ? ' one-bar' : ''}${focus ? ' focus' : ''}`}
+    <div className={homeLike ? 'app home-mode' : `app${rightOpen ? '' : ' no-right'}${merged ? ' one-bar' : ''}${focus ? ' focus' : ''}${phone ? ' phone' : ''}`}
       style={!homeLike && !stacked && rightOpen ? { '--pr': `${panel.live + 20}px` } as CSSProperties : undefined}>
       {focus
         ? <button className="focus-exit" onClick={() => setFocus(false)} title="Show the panels and toolbar again (F)">Exit focus <kbd>F</kbd></button>
@@ -237,63 +300,33 @@ export function App() {
       ) : mode === 'practice' ? (
         <Practice key={problemId} problems={all} problemId={problemId} cloud={cloud} colorMode={theme.resolved}
           rightOpen={rightOpen} panel={panel} onCloud={setCloud} appMenu={appMenu} onExport={exportDesign} onViewJson={setJsonOf} />
+      ) : phone ? (
+        <ReactFlowProvider>
+          <ResizablePanel size={panel} fixed>{inspector}</ResizablePanel>
+          <footer className="phone-dock">
+            {sheet === 'diagram' && <BottomSheet title="Diagram" onClose={closeSheet}>{stage}</BottomSheet>}
+            {sheet === 'brief' && <BottomSheet title={hood ? 'Key ideas' : 'Brief'} onClose={closeSheet}>
+              <div className="panel-body"><BriefPanel design={design} cloud={cloud} onCalculator={brief.onCalculator} /></div>
+              <BriefActions design={design} onAsk={brief.onAsk} onPractice={brief.onPractice} />
+            </BottomSheet>}
+            <div className="phone-tabs">
+              <button aria-expanded={sheet === 'diagram'} className={sheet === 'diagram' ? 'on' : ''} onClick={() => setSheet(x => (x === 'diagram' ? null : 'diagram'))}>Diagram</button>
+              <button aria-expanded={sheet === 'brief'} className={sheet === 'brief' ? 'on' : ''} onClick={() => setSheet(x => (x === 'brief' ? null : 'brief'))}>{hood ? 'Key ideas' : 'Brief'}</button>
+              <span className="spacer" />
+              {predict.available && <PredictSwitch predict={predict} player={player} />}
+            </div>
+            <PlayerBar flows={design.flows} flow={flow} onFlow={setFlowId} player={player} above={guess} />
+          </footer>
+        </ReactFlowProvider>
       ) : (<>
       <ReactFlowProvider>
       <main className="stage" style={{ '--bars': `${bar.bars}px` } as CSSProperties}>
-        <Toolbar barRef={bar.ref}>
-          <Seg label="View" value={view} onChange={setView}
-            options={[{ key: 'canvas', label: 'Architecture' }, { key: 'timeline', label: 'Timeline', disabled: !flow }]} />
-          {!hood && (
-            <LayersMenu cloud={cloud} onCloud={setCloud} on={view === 'canvas' && (net || (monitoring && !!design.observability))}>
-              {view === 'canvas' && <>
-                <Toggle on={net} disabled={!design.network} onClick={() => setNetwork(v => !v)}
-                  title={design.network ? 'Show VPC, subnets and availability zones' : 'This design has no network section'}>Network</Toggle>
-                <Toggle on={monitoring && !!design.observability} disabled={!design.observability}
-                  onClick={() => { setMonitoring(v => !v); if (!monitoring) { setTab('monitoring'); setRightOpen(true) } }}
-                  title={design.observability ? 'Show where telemetry comes from, SLOs, alerts and what to watch' : 'This design has no monitoring section'}>Monitoring</Toggle>
-              </>}
-            </LayersMenu>
-          )}
-          {view === 'canvas' && !hood && net && zoneCount > 1 && (
-            <AvailabilityMenu zoneCount={zoneCount} cloud={cloud} zonesView={zonesView && !regionsOn} onZonesView={v => { setZonesView(v); if (v) setRegionsView(false) }}
-              failed={failedZone} onFailed={setFailed} home={homeZone} onHome={setHome} />
-          )}
-          {view === 'canvas' && !hood && design.regions && (
-            <RegionsMenu names={design.regions.regions.map(r => r.name)} regionsView={regionsOn}
-              onRegionsView={v => { setRegionsView(v); if (v) { setZonesView(false); setTab('regions'); setRightOpen(true) } }}
-              failed={regionDown} onFailed={r => { setFailedRegion(r); if (r !== null) { setTab('regions'); setRightOpen(true) } }} />
-          )}
-          <ToolbarSpacer />
-          <MoreMenu>
-            <ExportImageItem title={design.meta.title} disabled={view !== 'canvas'} />
-            <MenuItem onClick={() => exportDesign()} hint="JSON">Export {hood ? 'protocol' : 'design'}</MenuItem>
-            <MenuItem onClick={() => setJsonOf(design)}>View JSON</MenuItem>
-            {!hood && <>
-              <MenuSep />
-              <MenuItem onClick={() => { setImportText(''); setImporting(true) }} title="Add any other system design question as a JSON design, then explore and practise it">Import a design</MenuItem>
-              <MenuItem onClick={() => setGenerating(true)} title="Writes a prompt for ChatGPT, Claude, Gemini or any assistant to make a new design">Make a design with AI</MenuItem>
-            </>}
-            {appMenu}
-          </MoreMenu>
-        </Toolbar>
-        <div className="stage-body">
-          {view === 'timeline' && flow
-            ? <Timeline design={design} flow={flow} player={player} cloud={cloud} onSelect={select} />
-            : <BandCanvas design={design} flow={flow} player={player} cloud={cloud} network={network} monitoring={monitoring} selected={selected}
-                  zonesView={zonesView} zone={zone} regionFailed={regionDown} insets={insets} captionDetail={!rightOpen || viewport <= 900}
-                  onSelect={select} colorMode={theme.resolved} />}
-        </div>
-        <PlayerBar flows={design.flows} flow={flow} onFlow={setFlowId} player={player} />
+        {stage}
+        <PlayerBar flows={design.flows} flow={flow} onFlow={setFlowId} player={player} predict={predict} above={guess} />
       </main>
       </ReactFlowProvider>
 
-      {rightOpen && (
-        <ResizablePanel size={panel} fixed={stacked}>
-          <Inspector design={design} flow={flow} player={player} cloud={cloud} network={net} monitoring={monitoring} zone={zonesView || rl ? zone : { ...zone, hops: null }} regionFailed={regionDown} selected={selected}
-            tab={tab} onTab={setTab} onFlow={setFlowId} onSelect={select}
-            brief={{ onCalculator: () => setEstimating(true), onAsk: () => setAsking(true), onPractice: hood ? undefined : () => goTo('practice') }} />
-        </ResizablePanel>
-      )}
+      {rightOpen && <ResizablePanel size={panel} fixed={stacked}>{inspector}</ResizablePanel>}
       </>)}
 
       {jsonOf && <JsonDialog design={jsonOf} onClose={() => setJsonOf(null)} onDownload={() => exportDesign(jsonOf)} />}
@@ -303,7 +336,7 @@ export function App() {
       <ConfirmDialog />
       {profile && <ProfileCard onClose={() => setProfile(false)} />}
       {estimating && <EstimateDialog problem={design} cloud={cloud} onClose={() => setEstimating(false)} />}
-      {drill && <DrillDialog designs={[...LIBRARY, ...mine]} onlyId={drill.id} onClose={() => setDrill(null)} />}
+      {drill && <DrillDialog key={drill.n} designs={[...LIBRARY, ...mine]} onlyId={drill.id} topic={drill.topic} onClose={() => setDrill(null)} />}
       {picking && <DesignPicker kind={hood ? 'protocol' : 'system'} library={hood ? PROTOCOLS : LIBRARY} mine={hood ? [] : mine}
         currentId={mode === 'practice' ? problemId : design.id} onClose={() => setPicking(false)}
         onOpen={id => { if (mode === 'practice') setProblemId(id); else if (hood) openProto(id); else { open(id); setMode('explore') } }}

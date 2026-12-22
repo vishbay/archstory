@@ -1515,3 +1515,42 @@ aside.right { position: relative; }
   .lib-text > span { white-space: normal; } .lib-last .progress-bar { display: none; } .lib-act { display: flex; } .lib-act button { flex: 1; height: 36px; }
 }
 @media (max-width: 600px) { .continue-map { display: none; } .dash-head { flex-direction: column; gap: 0; } }
+
+/* ---------- predicting the next step ---------- */
+.player { position: relative; }
+.predict { width: min(620px, 100%); margin: 0 auto 8px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 14px; background: var(--surface); box-shadow: var(--glass-shadow); font-size: 13.5px; }
+@media (min-width: 601px) { .player > .predict { position: absolute; z-index: 9; bottom: 100%; left: calc(50% + (var(--pl) - var(--pr)) / 2); transform: translateX(-50%); width: min(620px, calc(100% - var(--pl) - var(--pr) - 16px)); } }
+.predict p { margin: 0; } .predict p + p { margin-top: 4px; }
+.predict-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; } .predict-options button { justify-content: flex-start; min-height: 36px; border-radius: 10px; white-space: normal; text-align: left; }
+.predict.ok { border-color: var(--easy); } .predict.ok .predict-q b { color: var(--easy-t); } .predict.no { border-color: var(--medium); } .predict.no .predict-q b { color: var(--medium-t); }
+.predict-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.stage:has(.predict) .caption, .phone-dock:has(.predict) .caption { display: none; }
+.predict-switch { height: 28px; padding: 0 11px; font-size: 12px; } .predict-switch.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+.steps li.ahead { cursor: default; } .steps li.ahead:hover { background: none; } .steps li.ahead .step-glyph { color: var(--faint); }
+
+/* ---------- topics ---------- */
+.topics { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+.topics button { display: grid; grid-template-columns: 1fr; justify-items: start; gap: 2px; width: 100%; height: auto; padding: 7px 10px; border-radius: 10px; border-color: var(--border); text-align: left; font-size: 12px; }
+.topics .progress-bar { width: 100%; margin-top: 4px; } .topic-name { font-size: 13.5px; font-weight: 600; } .topics .weak { border-color: var(--medium); } .topics .weak .progress-bar i { background: var(--medium); }
+.home .topics-card { margin: -20px 0 34px; } .topics-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+
+/* ---------- phones: the steps lead, the diagram and brief slide up ---------- */
+.phone-dock { grid-area: dock; position: relative; z-index: 25; background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); }
+.phone-tabs { display: flex; gap: 8px; padding: 8px 12px 0; } .phone-tabs button { height: 34px; } .phone-tabs .on { background: var(--accent-soft); border-color: var(--accent); }
+.phone-dock .player { padding: 8px 12px 10px; }
+.sheet { position: absolute; inset: auto 0 100% 0; height: min(66dvh, 620px); display: flex; flex-direction: column; background: var(--surface); border-top: 1px solid var(--border-strong); border-radius: 18px 18px 0 0; box-shadow: 0 -12px 34px #0003; animation: sheet-up .22s ease-out; transition: transform .18s; }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-bar { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 12px 8px 4px 16px; touch-action: none; cursor: grab; } .sheet-bar i { position: absolute; top: 6px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 4px; background: var(--border-strong); }
+.sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; } .sheet-body .stage-body { background: var(--canvas); }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; transition: none; } }
+@media (max-width: 600px) {
+  .app.phone { height: 100dvh; grid-template: "top" auto "right" minmax(0, 1fr) "dock" auto / minmax(0, 1fr); }
+  .app.phone aside.right { min-height: 0; } .app.phone aside.right > .panel-foot { display: none; }   /* the key takes room the steps need */
+  .app.phone .steps li { scroll-margin: 42vh 0 16px; }
+  .app:not(.home-mode) .topbar { flex-wrap: nowrap; } .app:not(.home-mode) .brand-name, .app:not(.home-mode) .topbar .sep { display: none; } .app:not(.home-mode) .topbar .title-btn { flex: 1 1 auto; justify-content: flex-start; max-width: none; min-width: 0; }
+  .phone-dock .dock { flex-wrap: nowrap; gap: 10px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .phone-dock .dock .seg.speed, .phone-dock .player-buttons button:first-child { display: none; } .phone-dock .scrub-wrap { min-width: 60px; }
+  .phone-dock .next-scenario { flex-shrink: 0; } .phone-dock .next-title { display: none; } .phone-dock .dock:has(.next-scenario) .count { display: none; }
+}
+/* with the Under the hood lab on there are three modes, which leave no room for the title beside them */
+@media (max-width: 600px) { .app:not(.home-mode) .topbar:has(nav.seg > :nth-child(3)) { flex-wrap: wrap; } }

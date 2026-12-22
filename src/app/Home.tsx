@@ -3,13 +3,14 @@
 import { useMemo } from 'react'
 import type { Design } from '../model/schema'
 import { runChecks } from '../practice/checks'
-import { deckStats } from '../practice/cards'
+import { deckStats, topicStats } from '../practice/cards'
 import { practised } from '../practice/progress'
 import { lastExplored, loadRecent, studyRow, suggest, unfinished } from '../practice/study'
 import { groupBySection } from '../protocols/sections'
 import { storeKv } from './hooks'
 import { HeroPreview, HowToImport, HowToInterview } from './HowTo'
 import { LibraryTable } from './LibraryTable'
+import { TopicProgress } from './TopicProgress'
 import { ContinueCard, DueToday, SuggestedNext } from './StudyCards'
 import { openAiSettings } from './useAiConfig'
 import { openDrill, today, useDeck } from './useDeck'
@@ -88,6 +89,12 @@ export function Home({ library, mine, protocols = [], onWatch, onExplore, onPrac
               {cards.total > 0 && <DueToday cards={cards} onDrill={() => openDrill()} />}
               <SuggestedNext items={next} onPractice={onPractice} onExplore={onExplore} />
             </div>
+            {cards.seen > 0 && (
+              <section className="study-card topics-card" aria-labelledby="topics-h">
+                <div className="topics-head"><p className="study-kind" id="topics-h">Your topics</p><span className="muted small">Weakest first. Choose one to drill it.</span></div>
+                <TopicProgress stats={topicStats([...library, ...mine], deck)} />
+              </section>
+            )}
           </>
         ) : (
           <section aria-labelledby="path-h">

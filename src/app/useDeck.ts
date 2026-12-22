@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { cleanDeck, dayOf, rate, type Deck, type Rating } from '../practice/cards'
+import { cleanDeck, dayOf, rate, type Deck, type Rating, type Topic } from '../practice/cards'
 import { store } from './hooks'
 
 // The learner's review schedule for follow-up questions, shared by the Questions tab, the drill and the Home page.
@@ -19,9 +19,10 @@ export function reloadDeck() { deck = null; listeners.forEach(l => l()) }
 export const today = () => dayOf(Date.now())
 
 const OPEN = 'archstory:drill'
-/** Open the drill, for one design or for the whole library. */
-export const openDrill = (designId?: string) => window.dispatchEvent(new CustomEvent(OPEN, { detail: designId ?? null }))
-export const onOpenDrill = (cb: (designId: string | null) => void) => {
-  const h = (e: Event) => cb((e as CustomEvent<string | null>).detail)
+export interface DrillRequest { id: string | null; topic: Topic | null }
+/** Open the drill: for one design, for one topic across the library, or with neither for what is due today. */
+export const openDrill = (id: string | null = null, topic: Topic | null = null) => window.dispatchEvent(new CustomEvent<DrillRequest>(OPEN, { detail: { id, topic } }))
+export const onOpenDrill = (cb: (r: DrillRequest) => void) => {
+  const h = (e: Event) => cb((e as CustomEvent<DrillRequest>).detail)
   window.addEventListener(OPEN, h); return () => window.removeEventListener(OPEN, h)
 }
