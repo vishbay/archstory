@@ -11,8 +11,8 @@ import { addFlow, addNode, addNote, appendStep, connect, emptyObservability, rem
 import { runChecks } from '../practice/checks'
 import { compareDesigns } from '../practice/compare'
 import { applySkeleton, duplicateNode, SKELETONS } from '../practice/quick'
-import { isStep, STEPS, stepStates, type NextAction, type StepId } from '../practice/steps'
-import { end as endTimed, isRunning, nextPhase, pause as pauseTimed, resume as resumeTimed, startSession, toggleTick, type TimedSession } from '../practice/timed'
+import { isStep, stepKey, STEPS, stepStates, type NextAction, type StepId } from '../practice/steps'
+import { end as endTimed, isRunning, nextPhase, pause as pauseTimed, resume as resumeTimed, startSession, timedKey, toggleTick, type TimedSession } from '../practice/timed'
 import { BandCanvas, type EditProps, type ZoneState } from './BandCanvas'
 import { ExportImageItem, LayersMenu, MoreMenu, Seg, Toggle, Toolbar, ToolbarSpacer } from './CanvasToolbar'
 import { BarContext } from './barSlot'
@@ -60,8 +60,7 @@ export function Practice({ problems, problemId, cloud, colorMode, rightOpen, pan
   const answer = useAnswer(ref, problems, () => { deselect(); stopRecording(); stopConnecting(); setFlowId('') })
   const { attempt, setAttempt } = answer
 
-  const stepKey = `archstory.step.${ref.id}`
-  const [step, setStepState] = useState<StepId>(() => { const s = store.get<unknown>(stepKey, null); return isStep(s) ? s : attempt.nodes.length ? 'design' : 'clarify' })
+  const [step, setStepState] = useState<StepId>(() => { const s = store.get<unknown>(stepKey(ref.id), null); return isStep(s) ? s : attempt.nodes.length ? 'design' : 'clarify' })
   const [tab, setTab] = useState<PracticeTab>(() => tabsFor(step, false, false)[0])
   const [refTab, setRefTab] = useState<InspectorTab>('step')
   const [whose, setWhose] = useState<'mine' | 'ref' | 'side'>('mine')
@@ -74,11 +73,10 @@ export function Practice({ problems, problemId, cloud, colorMode, rightOpen, pan
   const showDock = (on: boolean) => { setDockPref(on); store.set('archstory.practice.dock', on) }
 
   // Timed interview: kept per problem so a reload does not lose the clock.
-  const timedKey = `archstory.timed.${ref.id}`
-  const [session, setSession] = useState<TimedSession | null>(() => store.get(timedKey, null))
+  const [session, setSession] = useState<TimedSession | null>(() => store.get(timedKey(ref.id), null))
   const timing = isRunning(session)
   const now = useNow(timing && !session.pausedAt)
-  const putSession = (next: TimedSession | null) => { setSession(next); store.set(timedKey, next) }
+  const putSession = (next: TimedSession | null) => { setSession(next); store.set(timedKey(ref.id), next) }
 
   const [starting, setStarting] = useState(false)
   const [quickAdd, setQuickAdd] = useState(false)
@@ -87,7 +85,7 @@ export function Practice({ problems, problemId, cloud, colorMode, rightOpen, pan
 
   /** Move to a step. The Interviewer tab stays open across steps, so the conversation carries on. */
   const goTo = (id: StepId, to?: PracticeTab) => {
-    setStepState(id); store.set(stepKey, id)
+    setStepState(id); store.set(stepKey(ref.id), id)
     setTab(t => to ?? (t === 'ai' && tabsFor(id, timing, false).includes('ai') ? t : tabsFor(id, timing, false)[0]))
     if (id !== step) { deselect(); stopRecording(); stopConnecting(); setWhose('mine'); setFailed(null) }
   }

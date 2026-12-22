@@ -111,6 +111,7 @@ export interface TimedSession {
   endedAt: number | null        // clock time when ended
 }
 
+export const timedKey = (id: string) => `archstory.timed.${id}`
 export const isRunning = (s: TimedSession | null): s is TimedSession => !!s && s.endedAt === null
 
 export const startSession = (total: number, now: number): TimedSession =>

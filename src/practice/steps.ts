@@ -14,6 +14,8 @@ export const STEPS: StepInfo[] = [
   { id: 'deep', title: 'Deep dive', phase: 'deep', blurb: 'Bottlenecks and failures' },
   { id: 'review', title: 'Review', phase: 'wrap', blurb: 'Check, compare, improve' },
 ]
+/** Where the step a learner is on is kept, per problem. */
+export const stepKey = (id: string) => `archstory.step.${id}`
 export const stepIndex = (id: StepId) => STEPS.findIndex(s => s.id === id)
 export const isStep = (v: unknown): v is StepId => STEPS.some(s => s.id === v)
 

@@ -7,7 +7,7 @@ import { PROTOCOLS } from '../protocols'
 import { getLab, useLab } from './labs'
 import { parseDesign, type Design } from '../model/schema'
 import type { Cloud } from '../model/kinds'
-import { keyIsTaken, panelInsets, usePanelWidth, useBars, store, usePlayer, useTheme, useViewportWidth } from './hooks'
+import { keyIsTaken, panelInsets, usePanelWidth, useBars, store, storeKv, usePlayer, useTheme, useViewportWidth } from './hooks'
 import { BandCanvas, type ZoneState } from './BandCanvas'
 import { AvailabilityMenu, ExportImageItem, LayersMenu, MoreMenu, RegionsMenu, Seg, Toggle, Toolbar, ToolbarSpacer } from './CanvasToolbar'
 import { AppBar, AppMenuItems } from './AppBar'
@@ -32,6 +32,7 @@ import { JsonDialog } from './JsonDialog'
 import { DesignPicker } from './DesignPicker'
 import { Practice } from './Practice'
 import { Home } from './Home'
+import { noteRecent } from '../practice/study'
 import { Tour } from './Tour'
 import { EXPLORE_TOUR, PRACTICE_TOUR } from './tourSteps'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -137,6 +138,8 @@ export function App() {
   const page: Page = mode === 'practice' ? { mode, problem: problemId } : homeLike ? { mode }
     : { mode, design: design.id, flow: flow?.id, view, network, zones: zonesView, regions: regionsView, monitoring }
   const key = pageKey(page), search = pageSearch(page)
+  const at = mode === 'practice' ? problemId : mode === 'explore' ? system.id : null
+  useEffect(() => { if (at && (mode === 'practice' || mode === 'explore')) noteRecent(storeKv, { id: at, mode, at: Date.now() }) }, [at, mode])
   const shownKey = useRef<string | null>(null)   // null: the browser already moved (first load, Back or Forward)
   const [pops, setPops] = useState(0)
   useEffect(() => {

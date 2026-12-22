@@ -110,6 +110,10 @@ System design interviews are not about memorising boxes and arrows. They are abo
 
 </td><td valign="top">
 
+**Home**
+- Picks up where you left off, shows the questions due today and suggests the next problem for your level
+- Every problem in one list with difficulty, steps done and last score
+
 **Drill**
 - 132 follow-up questions interviewers ask next, with model answers
 - A daily spaced-repetition drill: the ones you miss come back sooner
