@@ -1,14 +1,16 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import type { Flow } from '../model/schema'
 import { keyIsTaken, type Player } from './hooks'
 import { KIND_TEXT, KIND_VAR } from './stepKinds'
 import { nextScenario } from './scenarios'
 import { ScenarioPicker } from './ScenarioPicker'
 
-export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
+export function PlayerBar({ flows, flow, onFlow, player, picker = false, empty }: {
   flows: Flow[]; flow: Flow | undefined; onFlow: (id: string) => void; player: Player
   /** Show the scenario picker here (Practice); Explore puts it in the Flow panel next to the title. */
   picker?: boolean
+  /** Shown in place of the player while there is no flow to play. */
+  empty?: ReactNode
 }) {
   const { step, playing, speed, setSpeed, toggle, jump, length, last } = player
   const finished = length > 0 && step >= last
@@ -26,7 +28,7 @@ export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  if (!flow) return <div className="player"><div className="dock muted">This design has no request flows yet.</div></div>
+  if (!flow) return <div className="player">{empty ?? <div className="dock muted">This design has no request flows yet.</div>}</div>
   return (
     <div className="player">
       <div className="dock">

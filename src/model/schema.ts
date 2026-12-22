@@ -33,6 +33,7 @@ export const NodeSchema = z.object({
   ha: z.enum(HA_MODES).optional()
     .describe('How it survives a zone failure. Defaults by kind: services active-active, SQL/cache primary-standby, managed services regional'),
   replicas: z.number().int().positive().optional(),
+  starter: z.boolean().optional().describe('Practice answers only: placed by a starting template and not yet explained or used by the learner'),
   regions: z.enum(FOOTPRINTS).optional()
     .describe('Where it runs when the design has a regions section: "all" (a copy in every region, run as the DR strategy says), "primary" (only in the primary region, so it is lost with it), "global" (one global service outside any region: DNS, CDN, global load balancer, or a globally replicated store). Defaults: edge tier (DNS, CDN, WAF) global, everything else all; clients and external services always sit outside the regions'),
   replication: z.enum(REPLICATION_MODES).optional()

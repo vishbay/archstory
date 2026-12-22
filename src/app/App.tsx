@@ -7,7 +7,7 @@ import { PROTOCOLS } from '../protocols'
 import { getLab, useLab } from './labs'
 import { parseDesign, type Design } from '../model/schema'
 import type { Cloud } from '../model/kinds'
-import { COMPACT_BELOW, keyIsTaken, panelInsets, usePanelWidth, useBars, store, usePlayer, useTheme, useViewportWidth } from './hooks'
+import { keyIsTaken, panelInsets, usePanelWidth, useBars, store, usePlayer, useTheme, useViewportWidth } from './hooks'
 import { BandCanvas, type ZoneState } from './BandCanvas'
 import { AvailabilityMenu, ExportImageItem, LayersMenu, MoreMenu, RegionsMenu, Seg, Toggle, Toolbar, ToolbarSpacer } from './CanvasToolbar'
 import { AppBar, AppMenuItems } from './AppBar'
@@ -90,10 +90,6 @@ export function App() {
   const [cloud, setCloud] = useState<Cloud>(() => store.get('archstory.cloud', 'neutral'))
   const [selected, setSelected] = useState<string | null>(null)
   const [tab, setTab] = useState<InspectorTab>(start.flow ? 'step' : 'brief')   // a new design opens on what it has to do; playing moves on to the flow
-  // Practice's left panel: on a compact window it starts closed so the diagram keeps its room. Only a choice the learner
-  // makes is saved, so opening the app once in a narrow window does not close it for good.
-  const [leftPref, setLeftPref] = useState(() => store.get('archstory.practice.left', window.innerWidth > COMPACT_BELOW))
-  const toggleLeft = () => setLeftPref(o => { store.set('archstory.practice.left', !o); return !o })
   const [rightPref, setRightOpen] = useState(() => store.get('archstory.right', true))
   const [focusPref, setFocus] = useState(false)
   const [slot, setSlot] = useState<HTMLElement | null>(null)
@@ -110,14 +106,14 @@ export function App() {
   // The stacked small-screen layout puts both panels under the canvas and always shows them, so there is nothing to toggle.
   const stacked = viewport <= 900
   const focus = focusPref && !stacked && !homeLike
-  const leftOpen = (leftPref && !focus) || stacked, rightOpen = (rightPref && !focus) || stacked
+  const rightOpen = (rightPref && !focus) || stacked
   const modes: { key: Mode; label: string; title?: string }[] = [{ key: 'explore', label: 'Explore' }, { key: 'practice', label: 'Practice' },
     ...(hoodOn && PROTOCOLS.length ? [{ key: 'hood' as const, label: 'Under the hood', title: 'Labs preview: step-by-step timelines of how network protocols work' }] : [])]
   const merged = !stacked && viewport >= mergeAt(mode, modes.length)
   const barState = useMemo(() => ({ slot, merged, focus }), [slot, merged, focus])
   const panel = usePanelWidth(viewport)
   const bar = useBars(viewport, merged, focus)
-  const insets = { ...panelInsets(viewport, false, rightOpen, panel.width), top: bar.bars }   // only Practice has a left panel
+  const insets = { ...panelInsets(viewport, 12, rightOpen, panel.width), top: bar.bars }
   const started = player.step >= 0
   const [wasStarted, setWasStarted] = useState(started)
   if (wasStarted !== started) { setWasStarted(started); if (started && tab === 'brief') setTab('step') }   // only as it starts: the Brief stays open if reopened
@@ -210,13 +206,12 @@ export function App() {
   const appMenu = <AppMenuItems theme={theme} />
   return (
     <BarContext value={barState}>
-    <div className={homeLike ? 'app home-mode' : `app${mode === 'practice' && leftOpen ? '' : ' no-left'}${rightOpen ? '' : ' no-right'}${merged ? ' one-bar' : ''}${focus ? ' focus' : ''}`}
+    <div className={homeLike ? 'app home-mode' : `app${rightOpen ? '' : ' no-right'}${merged ? ' one-bar' : ''}${focus ? ' focus' : ''}`}
       style={!homeLike && !stacked && rightOpen ? { '--pr': `${panel.live + 20}px` } as CSSProperties : undefined}>
       {focus
         ? <button className="focus-exit" onClick={() => setFocus(false)} title="Show the panels and toolbar again (F)">Exit focus <kbd>F</kbd></button>
         : <AppBar mode={mode} title={barTitle} modes={modes} onMode={goTo} theme={theme} slotRef={merged && !homeLike ? setSlot : undefined}
             onHome={() => { setMode('home'); logoClick() }} onGuide={() => setMode('guide')} onPick={() => setPicking(true)}
-            left={mode === 'practice' && !stacked ? { open: leftOpen, toggle: toggleLeft } : undefined}
             right={!homeLike && !stacked ? { open: rightOpen, toggle: () => setRightOpen(o => !o) } : undefined}
             onFocus={!homeLike && !stacked ? () => setFocus(true) : undefined} />}
 
@@ -238,7 +233,7 @@ export function App() {
         </main>
       ) : mode === 'practice' ? (
         <Practice key={problemId} problems={all} problemId={problemId} cloud={cloud} colorMode={theme.resolved}
-          leftOpen={leftOpen} rightOpen={rightOpen} panel={panel} onCloud={setCloud} appMenu={appMenu} onExport={exportDesign} onViewJson={setJsonOf} />
+          rightOpen={rightOpen} panel={panel} onCloud={setCloud} appMenu={appMenu} onExport={exportDesign} onViewJson={setJsonOf} />
       ) : (<>
       <ReactFlowProvider>
       <main className="stage" style={{ '--bars': `${bar.bars}px` } as CSSProperties}>

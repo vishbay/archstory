@@ -54,9 +54,18 @@ const COST_CHOICES: Field[] = [
 ]
 const show = (f: Field, v: number) => (f.kind === 'bytes' ? bytes(v).replace(' ', '') : count(v))
 
-/** Back-of-the-envelope numbers with the arithmetic shown. In Practice the working can go straight into your notes. */
-export function EstimateDialog({ problem, cloud = 'neutral', onClose, onAddToNotes }: { problem: Design; cloud?: Cloud; onClose: () => void; onAddToNotes?: (text: string) => void }) {
+export function EstimateDialog({ problem, cloud, onClose }: { problem: Design; cloud?: Cloud; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => { dialog.current?.showModal() }, [])
+  return (
+    <dialog ref={dialog} className="dialog estimate-dialog" onClose={onClose} aria-label="Estimate calculator">
+      <EstimateCalculator problem={problem} cloud={cloud} onClose={() => dialog.current?.close()} />
+    </dialog>
+  )
+}
+
+/** Back-of-the-envelope numbers with the arithmetic shown. In Practice the working can go straight into your notes. */
+export function EstimateCalculator({ problem, cloud = 'neutral', onClose, onAddToNotes }: { problem: Design; cloud?: Cloud; onClose?: () => void; onAddToNotes?: (text: string) => void }) {
   // Start from this design's own numbers (see estimateState.ts)
   const key = estimateKey(problem), pricesKey = costKey(problem)
   const [inputs, setInputs] = useState<EstimateInputs>(() => loadInputs(problem))
@@ -64,7 +73,6 @@ export function EstimateDialog({ problem, cloud = 'neutral', onClose, onAddToNot
   const resetToDesign = () => { setInputs(designInputs(problem)); setPrices(p => designCost(problem, { ...p, natGb: undefined })); setRaw({}); setDone('') }
   const [raw, setRaw] = useState<Partial<Record<string, string>>>({})
   const [done, setDone] = useState('')
-  useEffect(() => { dialog.current?.showModal() }, [])
   useEffect(() => { store.set(key, inputs) }, [key, inputs])
   useEffect(() => { store.set(pricesKey, prices) }, [pricesKey, prices])
   const lines = useMemo(() => estimate(inputs), [inputs])
@@ -93,10 +101,10 @@ export function EstimateDialog({ problem, cloud = 'neutral', onClose, onAddToNot
   const text = `Estimates (from the calculator):\n${estimateText(lines)}\n\nMonthly cost (approximate list prices):\n${costText(bill)}`
 
   return (
-    <dialog ref={dialog} className="dialog estimate-dialog" onClose={onClose} aria-label="Estimate calculator">
+    <>
       <h3>Back-of-the-envelope numbers</h3>
       <p className="muted small">Type shorthand like 10M, 1.5B or 2KB. Decimal units and a 30-day month, as in an interview. Try it yourself first, then check here.</p>
-      {problem.requirements.scale.length > 0 && (
+      {onClose && problem.requirements.scale.length > 0 && (
         <div className="est-given"><b>Given for {problem.meta.title}:</b> {problem.requirements.scale.map(s => `${s.label}: ${s.value}`).join(' · ')}</div>
       )}
       <p className="muted small est-start">Starting numbers come from this design's requirements. Change any of them{problem.requirements.estimate ? <>, or <button className="link" onClick={resetToDesign}>go back to this design's numbers</button></> : null}.</p>
@@ -161,8 +169,8 @@ export function EstimateDialog({ problem, cloud = 'neutral', onClose, onAddToNot
         <span className="spacer" />
         <button onClick={async () => setDone(await copyText(text) ? 'Copied.' : 'Could not reach the clipboard.')}>Copy working</button>
         {onAddToNotes && <button className="primary" onClick={() => { onAddToNotes(text); setDone('Added to your Estimates notes.') }}>Add to my notes</button>}
-        <button onClick={() => dialog.current?.close()}>Close</button>
+        {onClose && <button onClick={onClose}>Close</button>}
       </div>
-    </dialog>
+    </>
   )
 }

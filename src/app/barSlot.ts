@@ -12,4 +12,4 @@ export interface Bar {
 export const BarContext = createContext<Bar>({ slot: null, merged: false, focus: false })
 
 /** The narrowest window whose top bar has room for the toolbar. Practice has more buttons. */
-export const mergeAt = (mode: string, tabs: number) => (mode === 'practice' ? 1420 : 1260) + (tabs > 2 ? 120 : 0)
+export const mergeAt = (mode: string, tabs: number) => (mode === 'practice' ? 1320 : 1260) + (tabs > 2 ? 120 : 0)

@@ -85,7 +85,7 @@ const wideQuery = typeof matchMedia === 'function' ? matchMedia('(min-width: 901
 const subscribeWide = (cb: () => void) => { wideQuery?.addEventListener('change', cb); return () => wideQuery?.removeEventListener('change', cb) }
 export const useWide = () => useSyncExternalStore(subscribeWide, () => wideQuery?.matches ?? true)
 
-/** Below this width the panels get narrower and the left one starts closed. */
+/** Below this width the right panel starts narrower. */
 export const COMPACT_BELOW = 1180
 export function useViewportWidth() {
   const [w, setW] = useState(() => (typeof window === 'undefined' ? 1440 : window.innerWidth))
@@ -113,10 +113,10 @@ export function usePanelWidth(viewport: number) {
 }
 export type PanelWidth = ReturnType<typeof usePanelWidth>
 
-/** How far the floating panels cover the canvas, so the camera frames designs in the visible middle. */
-export function panelInsets(width: number, leftOpen: boolean, rightOpen: boolean, rightWidth = panelWidth(width, null)) {
+/** How far the floating panels cover the canvas, so the camera frames designs in the visible middle. `left` is what the caller has there. */
+export function panelInsets(width: number, left: number, rightOpen: boolean, rightWidth = panelWidth(width, null)) {
   if (width <= 900) return { left: 12, right: 12 }          // stacked layout: nothing floats over the canvas
-  return { left: leftOpen ? (width <= COMPACT_BELOW ? 280 : 300) : 12, right: rightOpen ? rightWidth + 20 : 12 }
+  return { left, right: rightOpen ? rightWidth + 20 : 12 }
 }
 
 /** Whether focus last moved by keyboard. Space on a control reached with Tab presses it; after a mouse click Space keeps playing the flow. */

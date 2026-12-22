@@ -17,11 +17,11 @@ describe('nextScenario', () => {
 
 describe('panelInsets', () => {
   it('reserves the panel widths on a wide screen, and less on a compact one', () => {
-    expect(panelInsets(1440, true, true)).toEqual({ left: 300, right: 380 })
-    expect(panelInsets(1100, true, true)).toEqual({ left: 280, right: 340 })
+    expect(panelInsets(1440, 300, true)).toEqual({ left: 300, right: 380 })
+    expect(panelInsets(1100, 280, true)).toEqual({ left: 280, right: 340 })
   })
   it('reserves only a margin for a closed panel, and nothing when the panels stack', () => {
-    expect(panelInsets(1440, false, false)).toEqual({ left: 12, right: 12 })
-    expect(panelInsets(800, true, true)).toEqual({ left: 12, right: 12 })
+    expect(panelInsets(1440, 12, false)).toEqual({ left: 12, right: 12 })
+    expect(panelInsets(800, 300, true)).toEqual({ left: 12, right: 12 })
   })
 })

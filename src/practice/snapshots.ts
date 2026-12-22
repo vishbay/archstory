@@ -2,6 +2,7 @@
 // snapshot so work can move between browsers. Pure functions over a small key-value interface, so they are testable.
 import { parseDesign, type Design } from '../model/schema'
 import type { StoredReview } from '../app/ReviewPanel'
+import { answerStarted } from './attempt'
 import { cleanDeck, type Deck } from './cards'
 
 export const MAX_SNAPSHOTS = 20
@@ -69,7 +70,7 @@ export function collectBackup(problemIds: string[], kv: Kv, now: Date): Backup {
   const out: Backup = { app: 'archstory', kind: 'practice-backup', version: 1, exportedAt: now.toISOString(), attempts: {}, reviews: {}, snapshots: {} }
   for (const id of problemIds) {
     const a = kv.get(attemptKey(id)) as Design | null
-    if (a && a.nodes?.length) out.attempts[id] = a
+    if (a && answerStarted(a)) out.attempts[id] = a
     const r = kv.get(reviewKey(id)) as StoredReview | null
     if (r && out.attempts[id]) out.reviews[id] = r
     const s = loadSnapshots(kv, id)
@@ -82,16 +83,24 @@ export function collectBackup(problemIds: string[], kv: Kv, now: Date): Backup {
 
 export type BackupResult = { ok: true; backup: Backup; skipped: string[] } | { ok: false; errors: string[] }
 
+/** Validate an answer. A design needs a component, but an answer may so far be only written, so it is checked with a stand-in. */
+export function parseAnswer(d: unknown): Design | null {
+  const a = d as Design | null
+  const written = !!a && Array.isArray(a.nodes) && !a.nodes.length
+  const r = parseDesign(written ? { ...a, nodes: [{ id: 'stand-in', label: 'x', kind: 'service' }] } : d)
+  return r.ok ? (written ? { ...r.design, nodes: [] } : r.design) : null
+}
+
 /** Accepts only a backup this app wrote; designs are re-validated and problems that no longer exist are skipped. */
 export function parseBackup(input: unknown, problemIds: string[]): BackupResult {
   const b = input as Partial<Backup> | null
   if (!b || typeof b !== 'object' || b.app !== 'archstory' || b.kind !== 'practice-backup') {
-    return { ok: false, errors: ['This is not an ArchStory practice backup. Use "Back up" in the Attempts section to make one.'] }
+    return { ok: false, errors: ['This is not an ArchStory practice backup. Use "Back up" under Attempts in the Review step to make one.'] }
   }
   if (b.version !== 1) return { ok: false, errors: [`Unsupported backup version: ${String(b.version)}.`] }
   const known = new Set(problemIds), skipped: string[] = []
   const out: Backup = { app: 'archstory', kind: 'practice-backup', version: 1, exportedAt: String(b.exportedAt ?? ''), attempts: {}, reviews: {}, snapshots: {} }
-  const valid = (d: unknown) => { const r = parseDesign(d); return r.ok ? r.design : null }
+  const valid = parseAnswer
   for (const [id, d] of Object.entries(b.attempts ?? {})) {
     if (!known.has(id)) { skipped.push(`${id}: problem not in this version`); continue }
     const design = valid(d)
@@ -116,7 +125,7 @@ export function parseBackup(input: unknown, problemIds: string[]): BackupResult 
 
 /** Equal after validation, which fills in schema defaults on both sides. */
 const sameDesign = (a: Design, b: Design) => {
-  const norm = (d: Design) => { const r = parseDesign(d); return JSON.stringify(r.ok ? r.design : d) }
+  const norm = (d: Design) => JSON.stringify(parseAnswer(d) ?? d)
   return norm(a) === norm(b)
 }
 
@@ -131,7 +140,7 @@ export function applyBackup(backup: Backup, kv: Kv, now: Date, score: (id: strin
     let list = loadSnapshots(kv, id)
     const current = kv.get(attemptKey(id)) as Design | null
     const incoming = backup.attempts[id]
-    if (incoming && current?.nodes?.length && !sameDesign(current, incoming)) {
+    if (incoming && current && answerStarted(current) && !sameDesign(current, incoming)) {
       const review = kv.get(reviewKey(id)) as StoredReview | null
       list = addSnapshot(list, newSnapshot(list, current, score(id, current), review, 'Before restore', now, cleanHints(kv.get(hintsKey(id))))); kept++
     }

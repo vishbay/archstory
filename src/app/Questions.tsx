@@ -14,7 +14,7 @@ const TOPIC: Record<string, string> = {
 const when = (due: number) => { const d = due - today(); return d <= 0 ? 'due now' : d === 1 ? 'again tomorrow' : `again in ${d} days` }
 
 /** The Questions tab in Explore: every follow-up for this design. Answer it in your head, then reveal and rate yourself. */
-export function QuestionsPanel({ design, cloud, onSelect }: { design: Design; cloud: Cloud; onSelect: (id: string) => void }) {
+export function QuestionsPanel({ design, cloud, onSelect, plain = false }: { design: Design; cloud: Cloud; onSelect?: (id: string) => void; /** Practice: do not name the reference's components, which would give parts of it away. */ plain?: boolean }) {
   const deck = useDeck()
   const [open, setOpen] = useState<Set<string>>(new Set())
   const label = (id: string) => { const n = design.nodes.find(x => x.id === id); return n ? nameOf(n, cloud) : id }
@@ -36,7 +36,7 @@ export function QuestionsPanel({ design, cloud, onSelect }: { design: Design; cl
             <li key={q.id}>
               <div className="q-meta">{q.topic && <span className="tag">{TOPIC[q.topic]}</span>}{st && <span className="muted small">{st.last === 'got' ? '✓' : st.last === 'partly' ? '~' : '✕'} {when(st.due)}</span>}</div>
               <p className="q-text">{q.q}</p>
-              {q.targets.length > 0 && <div className="q-targets">{q.targets.map(t => <button key={t} className="link" onClick={() => onSelect(t)}>{label(t)}</button>)}</div>}
+              {!plain && q.targets.length > 0 && <div className="q-targets">{q.targets.map(t => <button key={t} className="link" onClick={() => onSelect?.(t)}>{label(t)}</button>)}</div>}
               {shown ? (
                 <>
                   <p className="q-answer">{q.a}</p>

@@ -89,11 +89,13 @@ System design interviews are not about memorising boxes and arrows. They are abo
 </td><td valign="top" width="50%">
 
 **Practice**
-- Draw your answer: palette, `/` quick add, skeletons to start from
+- Six steps in interview order: clarify, estimate, API and data, design, deep dive, review, each with its own workspace and checklist
+- Requirements stay hidden until you have written your own, then you compare
+- Draw your answer: searchable palette, `/` quick add, templates to start from (their parts count once you use or explain them)
 - Record flows and run automatic checks against the reference
-- Three hints before the full answer, side by side to compare
-- Written reasoning, including security and key decisions
-- Timed interviews (30, 45 or 60 minutes) with a checklist per phase
+- Break your own design: lose a zone, or answer a *what if* for each part you used
+- Three hints before the full answer, side by side to compare, and a short list of what to do next
+- Timed interviews (30, 45 or 60 minutes) over the same six steps, with results held back until you finish
 - AI interviewer by text or voice, and AI review with scores on your design
 - Saved attempts with progress over time, backup and restore
 

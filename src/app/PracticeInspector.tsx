@@ -1,3 +1,4 @@
+// The right panel in Practice. Its tabs follow the step the learner is on, so only what helps with that step is there.
 import { telemetryPart } from '../model/observability'
 import { MonitoringEditor } from './MonitoringEditor'
 import { TelemetryPartCard } from './TelemetryPartCard'
@@ -5,66 +6,62 @@ import { NodeNotes } from './NodeNotes'
 import { OutlineField } from './OutlineField'
 import { HA_MODES, STEP_KINDS, type Design, type Flow } from '../model/schema'
 import { KINDS, type Cloud, nameOf } from '../model/kinds'
-import { writtenMonitoring, addFlow, flipEdge, removeEdge, removeFlow, removeNode, removeStep, renameFlow, setEdgeAsync, stepProblem, updateNode, updateStep } from '../practice/attempt'
+import { addFlow, flipEdge, removeEdge, removeFlow, removeNode, removeStep, renameFlow, setEdgeAsync, stepProblem, updateNode, updateStep, customRequirements } from '../practice/attempt'
 import type { Check } from '../practice/checks'
-import { hintsFor, MAX_HINT } from '../practice/hints'
-import { ReviewPanel, type StoredReview } from './ReviewPanel'
+import { nextName } from '../practice/snapshots'
+import { STEPS, stepIndex, type NextAction, type StepId } from '../practice/steps'
+import { ReviewPanel } from './ReviewPanel'
 import { KIND_TEXT, KIND_VAR } from './stepKinds'
 import { NodeIcon } from './NodeIcon'
-import type { Player } from './hooks'
-import { TimedPanel, type TimedControls } from './TimedPanel'
+import { useTabStrip, type Player } from './hooks'
 import { AiInterviewer } from './AiInterviewer'
-import { useState } from 'react'
-import { store, useTabStrip } from './hooks'
-import { mmss, status } from '../practice/timed'
-
-export type PracticeTab = 'build' | 'flows' | 'monitoring' | 'check' | 'reasoning' | 'review' | 'interview'
-
-const REASONING = [
-  { key: 'requirements', title: 'Requirements and assumptions', hint: 'What is in and out of scope? Which numbers are you assuming?' },
-  { key: 'estimates', title: 'Capacity estimates', hint: 'Requests per second, storage per year, bandwidth, cache size. Show the arithmetic.' },
-  { key: 'api', title: 'API design', hint: 'The main endpoints or messages, with request and response shapes.' },
-  { key: 'data_model', title: 'Data model', hint: 'Tables or keys, primary keys, indexes, and how data is partitioned.' },
-  { key: 'monitoring', title: 'Monitoring and alerting', hint: 'Your SLIs and SLOs, what pages someone versus what only files a ticket, and how you would trace a slow request.' },
-  { key: 'security', title: 'Security and compliance', hint: 'Who can call what (authn and authz), secrets and keys, encryption in transit and at rest, network isolation, and any rules that apply (PCI, GDPR, data residency).' },
-  { key: 'tradeoffs', title: 'Trade-offs and bottlenecks', hint: 'What breaks first at 10× load, and what is the bottleneck? What does the design give up overall?' },
-  { key: 'decisions', title: 'Key decisions', hint: 'Two or three big choices, each as: the options, what you picked and why, and what you give up.' },
-]
-const LEVEL_ICON = { pass: '✓', fail: '✕', warn: '!', info: 'i' } as const
+import { Attempts } from './Attempts'
+import { HintLadder, ReviewSummary } from './ReviewSummary'
+import { NoteField } from './Worksheets'
+import { Palette } from './PaletteDock'
+import { PhaseChecklist, TimedReport } from './PhaseChecklist'
+import type { TimedControls } from './PhaseStepper'
+import { isRunning } from '../practice/timed'
+import { TAB_NAME, tabsFor, type PracticeTab } from './practiceTabs'
+import { QuestionsPanel } from './Questions'
+import { ScaleTable } from './Numbers'
+import { WhatIfPanel } from './WhatIfPanel'
+import type { Answer } from './useAnswer'
 
 export function PracticeInspector(p: {
-  attempt: Design; setAttempt: (d: Design, key?: string) => void; cloud: Cloud
+  answer: Answer; reference: Design; cloud: Cloud; step: StepId; onGo: (a: Omit<NextAction, 'text'>) => void
   tab: PracticeTab; onTab: (t: PracticeTab) => void
   selected: string | null; onSelect: (id: string | null) => void
   picked: { from: string; to: string } | null; onPick: (e: { from: string; to: string } | null) => void
   flow: Flow | undefined; onFlow: (id: string) => void; player: Player
   recording: boolean; onRecord: () => void; onStopRecording: () => void
-  result: { checks: Check[]; passed: number; total: number }; reasoningOn: boolean; onCompare: () => void
-  hints: number; onHint: (level: number) => void
-  reference: Design; review: StoredReview | null; onReview: (r: StoredReview | null) => void
-  timed: TimedControls
+  result: { checks: Check[]; passed: number; total: number }; onCompare: () => void
+  timed: TimedControls; onStartTimed: () => void
+  /** Show the palette in the Edit tab: on small screens there is no dock beside the canvas. */
+  onAdd?: (kind: string) => void
+  failed: number | null; onFail: (z: number | null) => void
   monitoringLayer: boolean; onMonitoringLayer: () => void
   onAddNote: (target: string, text: string) => void
   onSaveReport: () => void
 }) {
-  const { attempt: d, setAttempt, cloud, tab } = p
-  const [mode, setModeState] = useState<'timed' | 'ai'>(() => store.get('archstory.interviewMode', 'timed'))
-  const setMode = (m: 'timed' | 'ai') => { setModeState(m); store.set('archstory.interviewMode', m) }
+  const { answer, cloud, reference } = p
+  const { attempt: d, setAttempt } = answer
   const node = p.selected ? d.nodes.find(n => n.id === p.selected) : undefined
   const edge = p.picked ? d.edges.find(e => e.from === p.picked!.from && e.to === p.picked!.to) : undefined
   const label = (id: string) => { const n = d.nodes.find(x => x.id === id); return n ? nameOf(n, cloud) : id }
-  // Interview first: it frames the whole session (a clock or the AI interviewer); Practice still opens on Build.
-  const tabs: PracticeTab[] = ['interview', 'build', 'flows', 'monitoring', 'check', ...(p.reasoningOn ? ['reasoning' as const] : []), 'review']
-  const shownTab = tab === 'reasoning' && !p.reasoningOn ? 'build' : tab
+  const timing = isRunning(p.timed.session)
+  const tabs = tabsFor(p.step, timing, !!node || !!edge)
+  const shownTab = tabs.includes(p.tab) ? p.tab : tabs[0]
   const tabStrip = useTabStrip(shownTab)
-  const monCount = writtenMonitoring(d).slos.length + writtenMonitoring(d).alerts.length
-  const tabName = { build: 'Build', flows: `Flows (${d.flows.length})`, monitoring: monCount ? `Monitoring (${monCount})` : 'Monitoring', check: p.result.total ? `Check ${p.result.passed}/${p.result.total}` : 'Check', reasoning: 'Reasoning', review: p.review ? `Review ${p.review.review.overall}/5` : 'Review',
-    interview: p.timed.session && p.timed.session.endedAt === null ? `Interview ${mmss(status(p.timed.session, p.timed.now).totalLeft)}` : 'Interview' }
+  const pickNode = (id: string) => { p.onPick(null); p.onSelect(id) }
+  const own = customRequirements(d, reference)
+  const ticked = p.timed.session?.ticked ?? answer.ticks
 
   return (
     <>
       <div className="tabs" role="tablist" ref={tabStrip}>
-        {tabs.map(t => <button key={t} role="tab" aria-selected={shownTab === t} className={shownTab === t ? 'on' : ''} onClick={() => p.onTab(t)}>{tabName[t]}</button>)}
+        {tabs.map(t => <button key={t} role="tab" aria-selected={shownTab === t} className={shownTab === t ? 'on' : ''} onClick={() => p.onTab(t)}>
+          {TAB_NAME[t]}{t === 'flows' && d.flows.length ? ` (${d.flows.length})` : t === 'attempts' && answer.snaps.length ? ` (${answer.snaps.length})` : ''}</button>)}
       </div>
       <div className="panel-body">
 
@@ -117,16 +114,18 @@ export function PracticeInspector(p: {
         )}
 
         {shownTab === 'build' && !edge && !node && (
-          <>
-            <h3>Build your answer</h3>
-            <ol className="howto">
-              <li><b>Add components</b> from the palette on the left. They land in their tier band automatically.</li>
-              <li><b>Connect</b> them: press <b>Connect</b> (or C), click the caller, then what it calls. Clicks keep chaining. Dragging between component edges works too.</li>
-              <li><b>Record flows</b> in the Flows tab: click components in the order a request travels, then back for the response.</li>
-              <li><b>Check</b> your answer, then compare it with the reference.</li>
-            </ol>
-            <p className="muted small">Click a component or connection to edit it. Press <kbd>/</kbd> to add by typing (connected from the selected component), <kbd>⌘D</kbd> to duplicate, Delete to remove, <kbd>⌘Z</kbd> to undo, and <kbd>?</kbd> for all shortcuts.</p>
-          </>
+          p.onAdd ? <><h3>Add components</h3><Palette onAdd={p.onAdd} /></> : (
+            <>
+              <h3>Build your answer</h3>
+              <ol className="howto">
+                <li><b>Add components</b> from the list on the left, or press <kbd>/</kbd> and type.</li>
+                <li><b>Connect</b> them: press <kbd>C</kbd>, click the caller, then what it calls.</li>
+                <li><b>Record a flow</b>: click components in the order a request travels.</li>
+              </ol>
+              <p className="muted small">Click a component or connection to edit it and say why it is there. Press <kbd>?</kbd> for every shortcut.</p>
+              {!timing && <HintLadder attempt={d} reference={reference} hints={answer.hints} onHint={answer.takeHint} />}
+            </>
+          )
         )}
 
         {shownTab === 'flows' && (
@@ -176,79 +175,61 @@ export function PracticeInspector(p: {
           </>
         )}
 
+        {shownTab === 'checklist' && (
+          <PhaseChecklist phase={STEPS[stepIndex(p.step)].phase} ticked={ticked} attempt={d} checks={p.result.checks} onTick={key => (p.timed.session ? p.timed.tick(key)
+            : answer.setTicks(ticked.includes(key) ? ticked.filter(k => k !== key) : [...ticked, key]))} />
+        )}
+
+        {shownTab === 'brief' && (
+          answer.clarified.revealed ? (
+            <div className="req-body">
+              {reference.meta.summary && <p className="req-summary">{reference.meta.summary}</p>}
+              <h5>Functional requirements</h5><ul className="reqs">{[...reference.requirements.functional, ...own.functional].map(x => <li key={x}>{x}</li>)}</ul>
+              <h5>Non-functional requirements</h5><ul className="reqs">{[...reference.requirements.nonFunctional, ...own.nonFunctional].map(x => <li key={x}>{x}</li>)}</ul>
+              <h5>Scale</h5><ScaleTable design={reference} />
+            </div>
+          ) : (
+            <div className="req-body">
+              {reference.meta.summary && <p className="req-summary">{reference.meta.summary}</p>}
+              <h5>Your requirements</h5>
+              {d.reasoning?.requirements?.trim() ? <p className="own-notes">{d.reasoning.requirements}</p> : <p className="muted small">You have not written any yet.</p>}
+              <button className="link" onClick={() => p.onGo({ step: 'clarify' })}>Compare with the given requirements in Clarify</button>
+            </div>
+          )
+        )}
+
+        {shownTab === 'questions' && <QuestionsPanel design={reference} cloud={cloud} plain />}
+        {shownTab === 'whatif' && <WhatIfPanel design={d} cloud={cloud} failed={p.failed} onFail={p.onFail} onSelect={pickNode} />}
+        {shownTab === 'notes' && (
+          <>
+            <p className="muted small">Write what you would say out loud. Saved with your answer, and read by the AI review.</p>
+            {(p.step === 'review' ? ['tradeoffs', 'monitoring'] : ['tradeoffs', 'decisions', 'security']).map(k => <NoteField key={k} name={k} attempt={d} setAttempt={setAttempt} />)}
+            {p.step === 'review' && <p className="muted small">Then sum up the design out loud in 30 seconds and press Finish. Your results show after that.</p>}
+          </>
+        )}
+
         {shownTab === 'monitoring' && (
           <>
             {p.selected && telemetryPart(p.selected) && <><TelemetryPartCard id={p.selected} cloud={cloud} onSelect={p.onSelect} /><hr /></>}
             <MonitoringEditor design={d} setAttempt={setAttempt} layerOn={p.monitoringLayer} onLayer={p.onMonitoringLayer} />
+            <NoteField name="monitoring" attempt={d} setAttempt={setAttempt} />
           </>
         )}
 
-        {shownTab === 'check' && (
-          <>
-            <div className="score">
-              <b>{p.result.passed} / {p.result.total}</b> checks pass
-              <button onClick={p.onCompare}>Compare with reference</button>
-            </div>
-            <ul className="checks">
-              {p.result.checks.map(c => (
-                <li key={c.id} className={`lvl-${c.level}`}>
-                  <span className="check-icon">{LEVEL_ICON[c.level]}</span>
-                  <div>
-                    <b>{c.title}</b>
-                    {c.detail && <p>{c.detail}</p>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <p className="muted small">Highlighted components on the canvas are involved in a failed check.</p>
-            <h4>Need a hint?</h4>
-            {p.hints > 0 && (
-              <ul className="checks">
-                {hintsFor(d, p.reference).slice(0, p.hints).map(h => (
-                  <li key={h.level} className={h.done ? 'lvl-pass' : 'lvl-info'}>
-                    <span className="check-icon">{h.level}</span>
-                    <div>
-                      <b>{h.title}</b>
-                      {h.lines.map(l => <p key={l}>{l}</p>)}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {p.hints < MAX_HINT && <button className="small-btn" onClick={() => p.onHint(p.hints + 1)}>{p.hints ? 'Next hint' : 'Show a hint'}</button>}
-            <p className="muted small">{p.hints > MAX_HINT ? 'You have opened the reference; saved attempts note that.'
-              : p.hints === MAX_HINT ? 'That is every hint. Compare with reference shows the whole design.'
-              : `${MAX_HINT - p.hints} hint${MAX_HINT - p.hints === 1 ? '' : 's'} left, each a little more direct. Saved attempts note how many you used.`}</p>
-          </>
+        {shownTab === 'results' && (
+          <ReviewSummary attempt={d} reference={reference} result={p.result} onGo={p.onGo} onCompare={p.onCompare} saved={answer.message}
+            onSave={() => answer.saveAttempt('')} onReport={p.onSaveReport}
+            timed={p.timed.session && !timing && <TimedReport session={p.timed.session} now={p.timed.now} attempt={d} checks={p.result.checks} onAgain={p.onStartTimed} onDismiss={p.timed.reset} />} />
         )}
-
         {shownTab === 'review' && (
-          <ReviewPanel attempt={d} reference={p.reference} checks={p.result.checks} stored={p.review} onStore={p.onReview}
-            onSelectNode={id => { p.onPick(null); p.onSelect(id) }} cloud={cloud} onAddNote={p.onAddNote} onSaveReport={p.onSaveReport} />
+          <ReviewPanel attempt={d} reference={reference} checks={p.result.checks} stored={answer.review} onStore={answer.setReview}
+            onSelectNode={pickNode} cloud={cloud} onAddNote={p.onAddNote} onSaveReport={p.onSaveReport} />
         )}
-
-        {shownTab === 'interview' && (
-          <>
-            <div className="seg iv-mode" role="group" aria-label="Interview mode">
-              {(['timed', 'ai'] as const).map(m => <button key={m} className={mode === m ? 'on' : ''} aria-pressed={mode === m} onClick={() => setMode(m)}>{m === 'timed' ? 'Timed' : 'AI interviewer'}</button>)}
-            </div>
-            {mode === 'timed'
-              ? <TimedPanel t={p.timed} attempt={d} checks={p.result.checks} />
-              : <AiInterviewer attempt={d} reference={p.reference} checks={p.result.checks} cloud={cloud} onSelectNode={id => { p.onPick(null); p.onSelect(id) }} />}
-          </>
+        {shownTab === 'attempts' && (
+          <Attempts snaps={answer.snaps} canSave={answer.started} suggested={nextName(answer.snaps)} message={answer.message}
+            onSave={answer.saveAttempt} onOpen={answer.openAttempt} onDelete={answer.deleteAttempt} onBackup={answer.backUp} onRestore={answer.restore} />
         )}
-
-        {shownTab === 'reasoning' && (
-          <>
-            <p className="muted small">Write what you would say out loud in the interview. Saved with your answer and included in exports.</p>
-            {REASONING.map(r => (
-              <label key={r.key} id={`reasoning-${r.key}`} className="field">{r.title}
-                <textarea rows={5} placeholder={r.key === 'decisions' ? `${r.hint}\nExample: Queue or direct call? Queue (SQS): absorbs spikes; gives up immediate results.` : r.hint} value={d.reasoning?.[r.key] ?? ''}
-                  onChange={e => setAttempt({ ...d, reasoning: { ...d.reasoning, [r.key]: e.target.value } }, `reasoning:${r.key}`)} />
-              </label>
-            ))}
-          </>
-        )}
+        {shownTab === 'ai' && <AiInterviewer attempt={d} reference={reference} checks={p.result.checks} cloud={cloud} onSelectNode={pickNode} />}
       </div>
     </>
   )

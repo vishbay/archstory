@@ -111,6 +111,8 @@ export interface TimedSession {
   endedAt: number | null        // clock time when ended
 }
 
+export const isRunning = (s: TimedSession | null): s is TimedSession => !!s && s.endedAt === null
+
 export const startSession = (total: number, now: number): TimedSession =>
   ({ total, startedAt: now, pausedAt: null, pausedMs: 0, phase: 0, phaseStarts: [0], ticked: [], endedAt: null })
 
@@ -149,11 +151,13 @@ export function report(s: TimedSession, now: number): { id: string; title: strin
 }
 
 export const itemKey = (phase: Phase, item: ChecklistItem) => `${phase.id}:${item.id}`
-export function itemDone(s: TimedSession, phase: Phase, item: ChecklistItem, a: Design, checks: Check[]): { done: boolean; auto: boolean } {
+/** Items ticked by hand: the session's on the clock, or the learner's own when practising without it. */
+type Ticks = Pick<TimedSession, 'ticked'>
+export function itemDone(s: Ticks, phase: Phase, item: ChecklistItem, a: Design, checks: Check[]): { done: boolean; auto: boolean } {
   const auto = !!item.auto?.(a, checks)
   return { done: auto || s.ticked.includes(itemKey(phase, item)), auto }
 }
-export function checklistScore(s: TimedSession, a: Design, checks: Check[]): { done: number; total: number } {
+export function checklistScore(s: Ticks, a: Design, checks: Check[]): { done: number; total: number } {
   const all = PHASES.flatMap(p => p.items.map(i => itemDone(s, p, i, a, checks).done))
   return { done: all.filter(Boolean).length, total: all.length }
 }

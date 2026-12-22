@@ -35,11 +35,17 @@ export const TELEMETRY_KINDS = new Set(['telemetry_collector', 'metrics_store', 
 // Pieces interviewers usually treat as implied: worth saying out loud, but not a failure when missing.
 export const IMPLIED = new Set(['dns'])
 
+/** Whether a component counts as the learner's own work. One placed by a template counts once a recorded flow runs through
+ *  it, or they say why it is there. */
+export const earned = (d: Design, n: DNode) => !n.starter || !!n.description?.trim()
+  || d.flows.some(f => f.steps.some(s => s.from === n.id || s.to === n.id)) || d.notes.some(x => x.target === n.id && x.text.trim())
+
 export function runChecks(att: Design, ref: Design): { checks: Check[]; passed: number; total: number } {
   const checks: Check[] = []
   const add = (c: Check) => checks.push(c)
   const fams = (d: Design) => new Set(d.nodes.map(familyOf))
   const mine = fams(att), theirs = fams(ref)
+  const own = new Set(att.nodes.filter(n => earned(att, n)).map(familyOf))   // without untouched template parts
 
   // 1. Something to evaluate
   if (att.nodes.length < 3) {
@@ -52,7 +58,7 @@ export function runChecks(att: Design, ref: Design): { checks: Check[]; passed: 
   const orphans = att.nodes.filter(n => !linked.has(n.id))
   add(orphans.length
     ? { id: 'orphans', level: 'warn', title: `${orphans.length} component${orphans.length > 1 ? 's are' : ' is'} not connected`, detail: orphans.map(n => n.label).join(', '), nodes: orphans.map(n => n.id) }
-    : { id: 'orphans', level: 'pass', title: 'Every component is connected' })
+    : { id: 'orphans', level: own.size ? 'pass' : 'info', title: 'Every component is connected' })
 
   // 3. Flows must actually run on the drawing ("play your own flow")
   const real = att.flows.filter(f => f.steps.length)
@@ -72,7 +78,12 @@ export function runChecks(att: Design, ref: Design): { checks: Check[]; passed: 
   // 4. Coverage against the reference
   for (const fam of [...theirs].filter(f => !UNCHECKED.has(f)).sort()) {
     const refNodes = ref.nodes.filter(n => familyOf(n) === fam)
-    if (mine.has(fam)) { add({ id: `has:${fam}`, level: 'pass', title: `Uses ${nameOfFamily(fam)}` }); continue }
+    if (own.has(fam)) { add({ id: `has:${fam}`, level: 'pass', title: `Uses ${nameOfFamily(fam)}` }); continue }
+    if (mine.has(fam)) {
+      add({ id: `has:${fam}`, level: 'warn', title: `The template added ${nameOfFamily(fam)}`, detail: 'It counts once a recorded flow goes through it, or you write why it is there.',
+        nodes: att.nodes.filter(n => familyOf(n) === fam).map(n => n.id) })
+      continue
+    }
     const why = ref.notes.find(n => refNodes.some(r => r.id === n.target))?.text ?? refNodes[0].description
     // Components the reference only uses for background work are worth mentioning, not failing.
     const background = !refNodes.some(n => onRequestPath(ref, n.id))
@@ -105,7 +116,7 @@ export function runChecks(att: Design, ref: Design): { checks: Check[]; passed: 
     const r = resilience(att, 0, 'neutral')
     add(r && r.spofs.length
       ? { id: 'spof', level: 'fail', title: 'Single point of failure on the request path', detail: r.spofs.map(n => n.label).join(', '), nodes: r.spofs.map(n => n.id) }
-      : { id: 'spof', level: 'pass', title: 'Survives losing one zone' })
+      : { id: 'spof', level: own.size ? 'pass' : 'info', title: 'Survives losing one zone' })
   }
 
   // 7b. Monitoring: asked for when the reference has it. A telemetry component, written reasoning, or an
@@ -115,7 +126,7 @@ export function runChecks(att: Design, ref: Design): { checks: Check[]; passed: 
     const said = wm.slos.length > 0 || wm.alerts.length > 0 || att.nodes.some(n => TELEMETRY_KINDS.has(n.kind)) || !!att.reasoning?.monitoring?.trim()
     add(said
       ? { id: 'monitoring', level: 'pass', title: 'Says how it would be monitored' }
-      : { id: 'monitoring', level: 'warn', title: 'No monitoring yet', detail: `Say how you would know it is healthy: SLIs and SLOs, what pages someone, how you would trace a slow request. The reference tracks: ${ref.observability.slos.map(s => s.name).join(', ')}. Add SLOs and alerts in the Monitoring tab, add a monitoring component, or write it under Reasoning.` })
+      : { id: 'monitoring', level: 'warn', title: 'No monitoring yet', detail: `Say how you would know it is healthy: SLIs and SLOs, what pages someone, how you would trace a slow request. The reference tracks: ${ref.observability.slos.map(s => s.name).join(', ')}. Add SLOs and alerts in the Deep dive's Monitoring tab, add a monitoring component, or write it in your notes.` })
   }
 
   // 7c. Regions: asked for when the reference is multi-region. A regions section or written reasoning both count.
@@ -124,7 +135,7 @@ export function runChecks(att: Design, ref: Design): { checks: Check[]; passed: 
     const said = !!att.regions || /\b(regions?|disaster|failover|rto|rpo)\b/i.test(Object.values(att.reasoning ?? {}).join(' '))
     add(said
       ? { id: 'regions', level: 'pass', title: 'Says how it survives losing a region' }
-      : { id: 'regions', level: 'warn', title: 'Nothing about losing a whole region', detail: `The reference runs ${STRATEGY_TEXT[R.strategy].toLowerCase()} across ${R.regions.length} regions (RTO ${R.rto}, RPO ${R.rpo}). Say which disaster recovery strategy you would use, how data reaches the other region (sync or async, and what each costs) and how traffic fails over. Add a regions section or write it under Reasoning.` })
+      : { id: 'regions', level: 'warn', title: 'Nothing about losing a whole region', detail: `The reference runs ${STRATEGY_TEXT[R.strategy].toLowerCase()} across ${R.regions.length} regions (RTO ${R.rto}, RPO ${R.rpo}). Say which disaster recovery strategy you would use, how data reaches the other region (sync or async, and what each costs) and how traffic fails over. Write it in your Deep dive notes.` })
     if (att.regions && att.regions.strategy !== R.strategy)
       add({ id: 'regions-strategy', level: 'info', title: `You chose ${STRATEGY_TEXT[att.regions.strategy].toLowerCase()}; the reference uses ${STRATEGY_TEXT[R.strategy].toLowerCase()}`, detail: `Check it meets the RTO (${R.rto}) and RPO (${R.rpo}) at a cost you can defend.` })
   }

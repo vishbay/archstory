@@ -1,6 +1,5 @@
 // The top bar: where you are, the mode, and (on wide windows) the canvas toolbar in the same row.
 import type { Mode } from './pageUrl'
-import { AiTopButton } from './Sidebar'
 import { isConfigured, providerLabel } from '../ai/providers'
 import { openAiSettings, useAiConfig } from './useAiConfig'
 import type { useTheme } from './hooks'
@@ -9,15 +8,15 @@ import { MenuItem, MenuSep } from './Menu'
 type Theme = ReturnType<typeof useTheme>
 const themeText = (t: Theme) => (t.pref === 'system' ? `following your system (${t.resolved})` : t.pref)
 
-export function AppBar({ mode, title, modes, onMode, onHome, onGuide, onPick, theme, slotRef, left, right, onFocus }: {
+export function AppBar({ mode, title, modes, onMode, onHome, onGuide, onPick, theme, slotRef, right, onFocus }: {
   mode: Mode; title: string
   modes: { key: Mode; label: string; title?: string }[]; onMode: (m: Mode) => void
   onHome: () => void; onGuide: () => void; onPick: () => void
   theme: Theme
   /** Set when the canvas toolbar goes in this bar. */
   slotRef?: (el: HTMLElement | null) => void
-  /** Panel toggles; absent where there is nothing to toggle (home, the stacked small-screen layout). */
-  left?: { open: boolean; toggle: () => void }; right?: { open: boolean; toggle: () => void }
+  /** Absent where there is no panel to toggle (home, the stacked small-screen layout). */
+  right?: { open: boolean; toggle: () => void }
   onFocus?: () => void
 }) {
   const page = mode === 'home' || mode === 'guide'
@@ -25,10 +24,7 @@ export function AppBar({ mode, title, modes, onMode, onHome, onGuide, onPick, th
   const noun = mode === 'practice' ? 'problem' : mode === 'hood' ? 'protocol' : 'design'
   return (
     <header className="topbar">
-      {left
-        ? <button className="icon ghost" aria-label="Show or hide the requirements and palette panel" aria-expanded={left.open}
-            title={`${left.open ? 'Hide' : 'Show'} the requirements and palette panel`} onClick={left.toggle}>☰</button>
-        : <span className="icon-slot" aria-hidden />}
+      <span className="icon-slot" aria-hidden />
       <button className="brand" onClick={onHome} title="Home" aria-label="ArchStory home"><img className="brand-mark" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="22" height="22" /><span className="brand-name">Arch<span>Story</span></span></button>
       {mode === 'guide' && <><span className="sep" /><span className="crumb">Interview guide</span></>}
       {!page && <>
@@ -63,5 +59,18 @@ export function AppMenuItems({ theme }: { theme: Theme }) {
       <MenuItem onClick={openAiSettings} hint={isConfigured(ai) ? `${providerLabel(ai)} key` : 'copy and paste'}>AI settings</MenuItem>
       <MenuItem onClick={theme.toggle} hint={theme.pref === 'system' ? 'matches system' : undefined}>Switch to {theme.resolved === 'dark' ? 'light' : 'dark'} theme</MenuItem>
     </>
+  )
+}
+
+/** AI settings in the top bar of the home page and guide (elsewhere they are in the More menu): a status dot (green when a key is connected) and where the AI features go. */
+function AiTopButton() {
+  const ai = useAiConfig()
+  const ready = isConfigured(ai)
+  const status = ready ? providerLabel(ai) : 'copy and paste'
+  return (
+    <button className={`ai-top${ready ? ' ready' : ''}`} onClick={openAiSettings} aria-label={`AI settings: ${ready ? `${status} key connected` : 'no key, copy and paste'}`}
+      title={ready ? `Sending with your ${status} key. Change the provider or models per feature.` : 'Using copy and paste. Connect your own API key to send reviews, designs and interviews straight from here.'}>
+      <i className="ai-dot" aria-hidden /><span className="ai-top-label">AI settings</span><span className="ai-top-status">{status}</span>
+    </button>
   )
 }

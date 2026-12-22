@@ -22,7 +22,7 @@ export function ScenarioPicker({ flows, current, onPick, variant }: {
     // capture phase: the canvas stops pointer events from bubbling, and a click there should still close the list
     const close = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !list.current?.contains(t)) setOpen(false) }
     // the list is placed once, so scrolling or resizing anywhere else closes it (scrolling inside the list does not)
-    const move = (e: Event) => { if (!list.current?.contains(e.target as Node)) setOpen(false) }
+    const move = (e: Event) => { if (!(e.target instanceof Node) || !list.current?.contains(e.target)) setOpen(false) }
     document.addEventListener('pointerdown', close, true)
     window.addEventListener('scroll', move, true); window.addEventListener('resize', move)
     return () => { document.removeEventListener('pointerdown', close, true); window.removeEventListener('scroll', move, true); window.removeEventListener('resize', move) }

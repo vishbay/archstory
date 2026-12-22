@@ -42,7 +42,7 @@ const REPLICATION_TEXT = {
   backup: 'cross-region backups only', none: 'no cross-region replication',
 } as const
 
-function ImpactList({ impacts, cloud }: { impacts: { node: Design['nodes'][number]; impact: Impact }[]; cloud: Cloud }) {
+export function ImpactList({ impacts, cloud }: { impacts: { node: Design['nodes'][number]; impact: Impact }[]; cloud: Cloud }) {
   return (
     <ul className="impacts">
       {impacts.map(({ node: n, impact }) => (

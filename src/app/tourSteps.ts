@@ -10,8 +10,8 @@ export const EXPLORE_TOUR: TourStep[] = [
 ]
 
 export const PRACTICE_TOUR: TourStep[] = [
-  { target: '.left', title: 'Add components', body: 'Click a component in the palette, or drag it onto the canvas. Faster: press / and type, like "redis" or "kafka". Each lands in its tier band automatically.' },
-  { target: '.toolbar', title: 'Connect and undo', body: 'Press Connect (or C), click a caller, then what it calls. Undo and Redo are here too, and your answer saves as you go.' },
-  { target: '.right .tabs', title: 'Flows, checks and review', body: 'Record request flows, run the automatic checks, compare with the reference, and get an AI review.' },
-  { target: '.right .tabs', title: 'Rehearse', body: 'Interview runs a timed mock interview with a checklist per phase, or an AI interviewer on your own key. Press ? any time for keyboard shortcuts.' },
+  { target: '.rail', title: 'Six steps, like the interview', body: 'Work down the steps: agree what to build, estimate, sketch the API and data, draw, go deep, then review. You can jump to any of them.' },
+  { target: '.worksheet, .stage-body', title: 'Your workspace', body: 'It changes with the step: room to write first, then a canvas to draw your design and record request flows. Everything saves as you go.' },
+  { target: '.right .tabs', title: 'Help for this step', body: 'The checklist shows what an interviewer listens for and how to say it. Interviewer is a mock interview on your own AI key.' },
+  { target: '.rail-foot', title: 'When you are ready', body: 'Time me runs the same steps on the clock. Your results and the reference design wait in Review.' },
 ]
