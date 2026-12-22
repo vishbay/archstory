@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import type { Flow } from '../model/schema'
-import type { Player } from './hooks'
+import { keyIsTaken, type Player } from './hooks'
 import { KIND_TEXT, KIND_VAR } from './stepKinds'
 import { nextScenario } from './scenarios'
 import { ScenarioPicker } from './ScenarioPicker'
@@ -17,7 +17,7 @@ export function PlayerBar({ flows, flow, onFlow, player, picker = false }: {
   useEffect(() => {
     if (!flow) return
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
+      if (keyIsTaken(e)) return
       if (e.key === ' ') { e.preventDefault(); toggle() }
       else if (e.key === 'ArrowRight') jump(step + 1)
       else if (e.key === 'ArrowLeft') jump(step - 1)

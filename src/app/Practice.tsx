@@ -3,7 +3,7 @@
 import { attemptReport } from '../practice/report'
 import { downloadText } from './files'
 import { CustomRequirements } from './CustomRequirements'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
 import { edgeId, TIERS, type Design } from '../model/schema'
 import { KINDS, TIER_INFO, type Cloud } from '../model/kinds'
@@ -12,14 +12,17 @@ import { addNode, addNote, emptyObservability, appendStep, blankAttempt, connect
 import { runChecks } from '../practice/checks'
 import { compareDesigns } from '../practice/compare'
 import { BandCanvas, type EditProps, type ZoneState } from './BandCanvas'
-import { ExportImageButton, Seg, Toggle, Toolbar, ToolbarLabel, ToolbarSpacer } from './CanvasToolbar'
+import { ExportImageItem, LayersMenu, MoreMenu, Seg, Toggle, Toolbar, ToolbarSpacer } from './CanvasToolbar'
+import { BarContext } from './barSlot'
+import { MenuItem, MenuSep } from './Menu'
+import { ResizablePanel } from './ResizablePanel'
 import { Timeline } from './Timeline'
 import { PlayerBar } from './PlayerBar'
 import { Inspector, type InspectorTab } from './Inspector'
 import { PracticeInspector, type PracticeTab } from './PracticeInspector'
 import { NumbersHint, Section } from './Sidebar'
 import { Numbers, NUMBERS_H } from './Numbers'
-import { panelInsets, useBars, store, storeKv, useNow, usePlayer, useViewportWidth } from './hooks'
+import { keyIsTaken, panelInsets, useBars, store, storeKv, useNow, usePlayer, useViewportWidth, type PanelWidth } from './hooks'
 import { TimerBanner, type TimedControls } from './TimedPanel'
 import { EstimateDialog } from './EstimateDialog'
 import { QuickAdd, Shortcuts } from './QuickAdd'
@@ -39,9 +42,12 @@ const SIDE_MIN = 720
 const NONE = new Set<string>()
 const kv = storeKv
 
-export function Practice({ problems, problemId, cloud, colorMode, leftOpen, rightOpen, onExport, onViewJson }: {
+export function Practice({ problems, problemId, cloud, colorMode, leftOpen, rightOpen, panel, onCloud, appMenu, onExport, onViewJson }: {
   problems: Design[]; problemId: string; cloud: Cloud; colorMode: 'light' | 'dark'
-  leftOpen: boolean; rightOpen: boolean; onExport: (d: Design) => void; onViewJson: (d: Design) => void
+  leftOpen: boolean; rightOpen: boolean; panel: PanelWidth; onCloud: (c: Cloud) => void
+  /** App-wide items at the end of the More menu. */
+  appMenu: ReactNode
+  onExport: (d: Design) => void; onViewJson: (d: Design) => void
 }) {
   const ref = problems.find(d => d.id === problemId) ?? problems[0]
   const [hist, setHist] = useState(() => initHistory<Design>(store.get(attemptKey(ref.id), blankAttempt(ref))))
@@ -105,8 +111,9 @@ export function Practice({ problems, problemId, cloud, colorMode, leftOpen, righ
 
   const viewport = useViewportWidth()
   const [phoneNote, setPhoneNote] = useState(() => !store.get('archstory.phoneNote', false))
-  const bar = useBars(viewport)
-  const insets = { ...panelInsets(viewport, leftOpen, rightOpen), top: bar.bars + NUMBERS_H }   // the canvas fits below the Numbers pill too
+  const { merged, focus } = useContext(BarContext)
+  const bar = useBars(viewport, merged, focus)
+  const insets = { ...panelInsets(viewport, leftOpen, rightOpen, panel.width), top: bar.bars + (focus ? 0 : NUMBERS_H) }   // the canvas fits below the Numbers pill too
   const sideFits = viewport > 900 && viewport - insets.left - insets.right >= SIDE_MIN
   if (side && !sideFits) setWhose('mine')
   const shown = showRef ? ref : attempt
@@ -233,7 +240,7 @@ export function Practice({ problems, problemId, cloud, colorMode, leftOpen, righ
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]') || showRef) return
+      if (keyIsTaken(e) || showRef) return
       const mod = e.metaKey || e.ctrlKey
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); setHist(h => (e.shiftKey ? redo(h) : undo(h))); return }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); setHist(redo); return }
@@ -295,12 +302,7 @@ export function Practice({ problems, problemId, cloud, colorMode, leftOpen, righ
             </Section>
             <Section id="p-actions" title="Answer">
               <label className="check-row"><input type="checkbox" checked={reasoningOn} onChange={e => setReasoningOn(e.target.checked)} /> Written reasoning</label>
-              <div className="row wrap">
-                <button onClick={() => onViewJson(attempt)}>View JSON</button>
-                <button onClick={() => onExport(attempt)}>Export</button>
-                <button onClick={saveReport} title="Save your answer and its AI review as a readable Markdown file">Save report</button>
-                <button onClick={reset}>Reset</button>
-              </div>
+              <button onClick={reset}>Clear this answer</button>
             </Section>
           </div>
         </aside>
@@ -315,30 +317,32 @@ export function Practice({ problems, problemId, cloud, colorMode, leftOpen, righ
             onChange={k => { if (k !== 'mine') takeHint(4); if (k === 'ref') { stopRecording(); stopConnecting(); setPicked(null) } setWhose(k); setSelected(null) }}
             options={[{ key: 'mine', label: 'Mine' }, { key: 'ref', label: 'Reference' },
               { key: 'side', label: 'Side by side', disabled: !sideFits, title: sideFits ? 'Your answer and the reference next to each other' : 'Side by side needs a wider window, or a side panel closed' }]} />
-          <ToolbarSpacer />
-          <ExportImageButton title={shown.meta.title} disabled={view !== 'canvas' || !shown.nodes.length} />
-          {!showRef && <>
-            {saved !== 'idle' && <span className={`save-state ${saved}`} role="status" aria-label={saved === 'saved' ? 'Saved' : undefined} title={saved === 'saved' ? 'Your answer is saved in this browser' : undefined}>{saved === 'saved' ? <span className="tb-txt">Saved</span> : 'Not saved: browser storage is blocked'}</span>}
-            <button className="tb-btn" title="Undo (⌘Z / Ctrl+Z)" aria-label="Undo" disabled={!hist.past.length} onClick={() => setHist(undo)}><span aria-hidden>↶</span><span className="tb-txt"> Undo</span></button>
-            <button className="tb-btn" title="Redo (⇧⌘Z / Ctrl+Y)" aria-label="Redo" disabled={!hist.future.length} onClick={() => setHist(redo)}><span aria-hidden>↷</span><span className="tb-txt"> Redo</span></button>
-            <button className="tb-btn" title="Add a component by typing (/)" aria-label="Add a component" onClick={() => { stopRecording(); stopConnecting(); setQuickAdd(true) }}><span aria-hidden>+</span><span className="tb-txt"> Add</span></button>
-          </>}
-          {/* the second row: layers on the left, Connect on the right */}
-          {(view === 'canvas' || !showRef) && <>
-            <span className="tb-break" aria-hidden />
+          <LayersMenu cloud={cloud} onCloud={onCloud} on={view === 'canvas' && ((network && !!shown.network) || monitoring)}>
             {view === 'canvas' && <>
-              <ToolbarLabel>Layers</ToolbarLabel>
               <Toggle on={network && !!shown.network} disabled={!shown.network} onClick={() => setNetwork(v => !v)} title="Show VPC and subnets">Network</Toggle>
               {showRef
                 ? ref.observability && <Toggle on={monitoring} onClick={() => { setMonitoring(v => !v); if (!monitoring) setRefTab('monitoring') }} title="Show the reference's SLOs, alerts and telemetry">Monitoring</Toggle>
                 : <Toggle on={monitoring} disabled={side} onClick={() => { setMonitoring(v => !v); if (!monitoring) setTab('monitoring') }} title="Show what each of your components emits, and your SLOs and alerts">Monitoring</Toggle>}
             </>}
-            <ToolbarSpacer />
-            {!showRef && (
-              <Toggle on={connecting} title="Connect mode (C): click a caller, then what it calls"
-                onClick={() => (connecting ? stopConnecting() : startConnecting())}>Connect</Toggle>
-            )}
+          </LayersMenu>
+          <ToolbarSpacer />
+          {!showRef && <>
+            {saved !== 'idle' && <span className={`save-state ${saved}`} role="status" aria-label={saved === 'saved' ? 'Saved' : undefined} title={saved === 'saved' ? 'Your answer is saved in this browser' : undefined}>{saved === 'saved' ? <span className="tb-txt">Saved</span> : 'Not saved: browser storage is blocked'}</span>}
+            <button className="tb-btn" title="Undo (⌘Z / Ctrl+Z)" aria-label="Undo" disabled={!hist.past.length} onClick={() => setHist(undo)}><span aria-hidden>↶</span><span className="tb-txt"> Undo</span></button>
+            <button className="tb-btn" title="Redo (⇧⌘Z / Ctrl+Y)" aria-label="Redo" disabled={!hist.future.length} onClick={() => setHist(redo)}><span aria-hidden>↷</span><span className="tb-txt"> Redo</span></button>
+            <button className="tb-btn" title="Add a component by typing (/)" aria-label="Add a component" onClick={() => { stopRecording(); stopConnecting(); setQuickAdd(true) }}><span aria-hidden>+</span><span className="tb-txt"> Add</span></button>
+            <Toggle on={connecting} title="Connect mode (C): click a caller, then what it calls"
+              onClick={() => (connecting ? stopConnecting() : startConnecting())}>Connect</Toggle>
           </>}
+          <MoreMenu>
+            <ExportImageItem title={shown.meta.title} disabled={view !== 'canvas' || !shown.nodes.length} />
+            <MenuItem onClick={saveReport} hint="Markdown" title="Save your answer and its AI review as a readable Markdown file">Save report</MenuItem>
+            <MenuItem onClick={() => onExport(attempt)} hint="JSON">Export answer</MenuItem>
+            <MenuItem onClick={() => onViewJson(attempt)}>View JSON</MenuItem>
+            <MenuSep />
+            <MenuItem onClick={() => setShowKeys(true)} hint="?">Keyboard shortcuts</MenuItem>
+            {appMenu}
+          </MoreMenu>
         </Toolbar>
         {phoneNote && viewport <= 600 && (
           <div className="phone-note">
@@ -364,7 +368,7 @@ export function Practice({ problems, problemId, cloud, colorMode, leftOpen, righ
           onDragOver={e => { if (!showRef && e.dataTransfer.types.includes('application/x-kind')) { e.preventDefault(); setDropping(true) } }}
           onDragLeave={() => setDropping(false)}
           onDrop={e => { setDropping(false); const k = e.dataTransfer.getData('application/x-kind'); if (k) { e.preventDefault(); add(k) } }}>
-          <Numbers design={ref} cloud={cloud} onCalculator={() => setEstimating(true)} />
+          {!focus && <Numbers design={ref} cloud={cloud} onCalculator={() => setEstimating(true)} />}
           {view === 'timeline' && flow?.steps.length
             ? <Timeline design={shown} flow={flow} player={player} cloud={cloud} onSelect={onNode} />
             : gaps
@@ -418,7 +422,7 @@ export function Practice({ problems, problemId, cloud, colorMode, leftOpen, righ
         }} />}
 
       {rightOpen && (
-        <aside className="right">
+        <ResizablePanel size={panel} fixed={viewport <= 900}>
           {showRef
             ? <Inspector design={ref} flow={flow} player={player} cloud={cloud} network={network && !!ref.network} monitoring={monitoring} zone={NO_ZONES}
                 selected={selected} tab={refTab} onTab={setRefTab} onFlow={setFlowId} onSelect={id => setSelected(id)} />
@@ -432,7 +436,7 @@ export function Practice({ problems, problemId, cloud, colorMode, leftOpen, righ
                 onAddNote={(target, text) => { setAttempt(addNote(attempt, target, text)); setPicked(null); setSelected(target); setTab('build') }}
                 monitoringLayer={monitoring} onMonitoringLayer={() => setMonitoring(v => !v)}
                 onSaveReport={saveReport} />}
-        </aside>
+        </ResizablePanel>
       )}
     </>
   )

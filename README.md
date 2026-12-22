@@ -72,6 +72,7 @@ System design interviews are not about memorising boxes and arrows. They are abo
 <tr><td valign="top" width="50%">
 
 **Explore**
+- A Brief for every design: requirements, scale and estimates, then *Practise this*
 - Request flows, step by step, with the camera following each hop
 - Cloud-neutral names, or AWS and GCP with official icons
 - Network layer: VPCs, subnets, availability-zone failure drills
@@ -79,6 +80,7 @@ System design interviews are not about memorising boxes and arrows. They are abo
 - Hybrid designs with an on-premises box and a hybrid link
 - Monitoring: SLOs, error budgets, alerts, what to watch and how to debug
 - A floating player dock with a step track, speed control and a one-line Key to the node states
+- One bar above the diagram, a side panel you can resize, and a focus mode (`F`) with only the diagram and the player
 - Readable in light and dark themes, checked for text contrast on every screen
 - Every design fact-checked twice against official documentation, RFCs and papers; assumptions are labelled as such
 - Export the canvas as a PNG
@@ -178,7 +180,7 @@ For interview practice, a mid-range model (Claude Sonnet 5.5, GPT-6.1 Sol or Gem
 
 ## Add a design
 
-**In the app** (nothing to install): use *Import* in the left panel or on the home page, or *Make a design with AI*. Imported designs are saved in your browser under *My designs* and work exactly like the library.
+**In the app** (nothing to install): use *Import a design* or *Make a design with AI*, in the ⋯ menu or on the home page. Imported designs are saved in your browser under *My designs* and work exactly like the library.
 
 **In the repo**, to contribute one to the library: designs are JSON files in the [`archstory/v1`](public/schema/archstory-v1.json) format, with components, connections, request flows and optional monitoring, regions and estimate numbers. Layout is automatic. Add a file to `src/library/` and run `npm test` to validate it.
 
